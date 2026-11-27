@@ -1,0 +1,3 @@
+# Code-owned permissions, database-owned roles, one seeded admin
+
+Business permissions are defined in `shared/permissions.ts` and stored on `role_permission` as text keys, so roles can be created and edited without shipping code, while every permission still maps to code that enforces it. User and role management is reserved to the seeded admin: better-auth's admin endpoints require an admin session, and delegating them would let another account become admin-equivalent, breaking the single-admin rule. Other roles only receive business permissions (`clients:*`, `projects:*`, and future modules).

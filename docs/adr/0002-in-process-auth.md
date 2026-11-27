@@ -1,0 +1,3 @@
+# In-process better-auth with username-only login
+
+The app is a desktop client with a local PostgreSQL and no web or social sign-in, so the legacy local HTTP server and the `@better-auth/electron` deep-link flow add attack surface and moving parts without benefit. better-auth runs inside the Electron main process, is called through `auth.api`, and stores the session token encrypted with Electron `safeStorage`; the renderer only sees a sanitized session. Login is username + password, and better-auth's required email is a hidden `<username>@gbm.com` value with no mailer configured. If a web client or SSO appears later, an HTTP adapter can be added without changing the renderer contract.
