@@ -26,6 +26,7 @@ PostgreSQL se publica en el puerto `5433` por defecto para no chocar con una ins
 | ---------------------- | ------------------------------------------------- |
 | `npm run dev`          | Electron en modo desarrollo con recarga de Vite.  |
 | `npm run build`        | Compila main, preload y renderer en `out/`.       |
+| `npm run check`        | typecheck + lint + format:check + knip + tests.   |
 | `npm run typecheck`    | TypeScript estricto, sin emitir archivos.         |
 | `npm run lint`         | ESLint 9 con orden de imports y código sin uso.   |
 | `npm run lint:fix`     | ESLint con correcciones automáticas.              |
