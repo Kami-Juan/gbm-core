@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "lib": ["ES2023"],
+    "types": ["node"]
+  },
+  "include": [
+    "electron.vite.config.ts",
+    "knip.config.ts",
+    "vitest.config.mts",
+    "src/main/**/*.ts",
+    "src/preload/index.ts",
+    "src/shared/**/*.ts"
+  ],
+  "exclude": ["node_modules", "out", "dist", "coverage"]
+}
