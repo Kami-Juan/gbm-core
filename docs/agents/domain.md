@@ -10,6 +10,26 @@ How the engineering skills should consume this repo's domain documentation when 
 
 If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
 
+## Design source of truth
+
+The backend design lives in `docs/design/backend-foundation.md`. Start from the ticket and read only the sections it touches:
+
+| Ticket | Sections                                                  |
+| ------ | --------------------------------------------------------- |
+| #2     | Foundations: toolchain, UI kit y gates — §2–3, §12        |
+| #3     | Walking skeleton y pipeline — §4.2, §4.7, §12, §13.2–13.3 |
+| #4     | Fundación RBAC y seed — §6, §7.2–7.3, §11                 |
+| #5     | Autenticación y sesión — §5, §9.1                         |
+| #6     | Gestión de usuarios — §8.3, §9.2                          |
+| #7     | Gestión de roles — §6.5, §8.3, §9.3                       |
+| #8     | Gestión de clientes — §4.4, §7.4, §8.3, §9.4              |
+| #9     | Gestión de proyectos — §4.5, §7.5, §8.3, §9.5             |
+| #10    | Aceptación y hardening operativo — §12–13, §15            |
+
+Section §3 is normative for file placement: `src/main/app/` for bootstrap and window, `src/main/platform/` for env, logging and IDs, and `src/preload/index.d.ts` for the `window.api` declaration.
+
+Fetch #1 only when the ticket or the design leaves scope unclear; do not re-read the parent spec for every ticket.
+
 ## File structure
 
 Single-context repo (most repos):

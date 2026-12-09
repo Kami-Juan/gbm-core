@@ -1,5 +1,9 @@
 # gbm-core
 
+## Commands
+
+`npm run check` (typecheck, lint, format, knip, tests) is the handoff gate. Setup and scripts: `README.md`.
+
 ## Agent skills
 
 ### Issue tracker
