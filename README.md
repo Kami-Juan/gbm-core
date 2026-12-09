@@ -18,7 +18,7 @@ npm run db:seed
 npm run dev
 ```
 
-`npm run dev` abre el shell de Electron con React, Tailwind CSS y shadcn/ui. Si PostgreSQL no responde, faltan migraciones o no existe un admin, la aplicación muestra un error y no abre la ventana. El inicio de sesión se incorpora en los siguientes tickets del backend.
+`npm run dev` abre el shell de Electron con React, Tailwind CSS y shadcn/ui. Si PostgreSQL no responde, faltan migraciones o no existe un admin, la aplicación muestra un error y no abre la ventana. También exige `BETTER_AUTH_SECRET`. El inicio de sesión ya está disponible en `window.api.auth`; las pantallas llegan en un ticket posterior. La sesión se guarda cifrada con `safeStorage` en `userData/auth.session`; sin cifrado disponible vive solo en memoria y hay que iniciar sesión de nuevo al reabrir.
 
 `npm run db:seed` crea los roles `Admin` y `User` y el Seeded Admin a partir de `BETTER_AUTH_SECRET` (32+ caracteres) y `SEED_ADMIN_*`. Es idempotente y la aplicación nunca lo ejecuta sola. Para recuperar el acceso del admin con la contraseña de `SEED_ADMIN_PASSWORD`:
 
@@ -74,7 +74,7 @@ Las decisiones de arquitectura están en `docs/adr/` y el vocabulario del domini
 ```ts
 procedure('clients:get')
   .input(getClientInput) // opcional; sin él no se acepta payload
-  .use(requireAuth) // guards, en orden; lanzan AppError
+  .use(requireAuth) // guards, en orden; lanzan AppError. Bloquea el cambio de contraseña pendiente
   .handler(async ({ input, ctx }) => clientsService.get(input.id, ctx))
 ```
 
