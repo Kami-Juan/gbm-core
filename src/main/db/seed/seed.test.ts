@@ -1,13 +1,14 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { pino } from 'pino'
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest'
 
 import { createAuth } from '../../auth/auth'
 import { createDatabase } from '../client'
 import { account, role, rolePermission, session, user, usernameHistory } from '../schema'
+import { truncateAll } from '../truncate-all'
 
 const run = promisify(execFile)
 const testDatabaseUrl = inject('testDatabaseUrl')
@@ -75,9 +76,7 @@ async function insertUser(username: string) {
 }
 
 beforeEach(async () => {
-  await db.execute(
-    sql`truncate "user", session, account, verification, username_history, role, role_permission cascade`
-  )
+  await truncateAll(db)
 })
 
 afterAll(() => database.close())
