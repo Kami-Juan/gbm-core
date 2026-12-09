@@ -12,19 +12,19 @@ If any of these files don't exist, **proceed silently**. Don't flag their absenc
 
 ## Design source of truth
 
-The backend design lives in `docs/design/backend-foundation.md`. Start from the ticket and read only the sections it touches:
+The backend design lives in `docs/design/backend-foundation.md`. Start from the ticket and read only §3, §13 and the sections in its row:
 
-| Ticket | Sections                                                  |
-| ------ | --------------------------------------------------------- |
-| #2     | Foundations: toolchain, UI kit y gates — §2–3, §12        |
-| #3     | Walking skeleton y pipeline — §4.2, §4.7, §12, §13.2–13.3 |
-| #4     | Fundación RBAC y seed — §6, §7.2–7.3, §11                 |
-| #5     | Autenticación y sesión — §5, §9.1                         |
-| #6     | Gestión de usuarios — §8.3, §9.2                          |
-| #7     | Gestión de roles — §6.5, §8.3, §9.3                       |
-| #8     | Gestión de clientes — §4.4, §7.4, §8.3, §9.4              |
-| #9     | Gestión de proyectos — §4.5, §7.5, §8.3, §9.5             |
-| #10    | Aceptación y hardening operativo — §12–13, §15            |
+| Ticket | Sections                                                        |
+| ------ | --------------------------------------------------------------- |
+| #2     | Foundations: toolchain, UI kit y gates — §2, §12                |
+| #3     | Walking skeleton y pipeline — §4.2, §4.7, §12                   |
+| #4     | Fundación RBAC y seed — §5.1–5.2, §5.6, §6, §7, §11, §12        |
+| #5     | Autenticación y sesión — §4.2, §4.6–4.7, §5, §6.4, §8.1, §9.1   |
+| #6     | Gestión de usuarios — §4.4–4.5, §5.5, §6.4, §7.2, §8, §9.2, §10 |
+| #7     | Gestión de roles — §6, §7.3, §8, §9.3, §10                      |
+| #8     | Gestión de clientes — §4, §6.4, §7.4, §7.7, §8, §9.4, §10, §14  |
+| #9     | Gestión de proyectos — §4.4–4.5, §7.5, §7.7, §8, §9.5, §10      |
+| #10    | Aceptación y hardening operativo — §5.3, §12, §15               |
 
 Section §3 is normative for file placement: `src/main/app/` for bootstrap and window, `src/main/platform/` for env, logging and IDs, and `src/preload/index.d.ts` for the `window.api` declaration.
 

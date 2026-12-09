@@ -1,17 +1,17 @@
-import { sql } from 'drizzle-orm'
 import { pino } from 'pino'
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest'
 
 import { createDatabase } from './client'
 import { assertDatabaseReady } from './readiness'
 import { runSeed } from './seed/run-seed'
+import { truncateAll } from './truncate-all'
 
 const logger = pino({ level: 'silent' })
 const testDatabaseUrl = inject('testDatabaseUrl')
 const database = createDatabase(testDatabaseUrl, logger)
 
 beforeEach(async () => {
-  await database.db.execute(sql`truncate "user", username_history, role cascade`)
+  await truncateAll(database.db)
 })
 
 afterAll(() => database.close())

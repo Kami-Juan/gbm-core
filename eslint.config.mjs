@@ -59,5 +59,42 @@ export default tseslint.config(
       ]
     }
   },
+  // Layering rules from docs/design/backend-foundation.md §3.
+  {
+    files: ['src/shared/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(electron|drizzle-orm|pg)($|/)|(^|/)main(/|$)',
+              message: 'shared/ no importa Electron, la base de datos ni código de main/.'
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    files: ['src/preload/**/*.ts'],
+    rules: {
+      // `import { type X }` still leaves a runtime import behind.
+      '@typescript-eslint/no-import-type-side-effects': 'error',
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              // The sandboxed preload cannot require packages: it builds, then fails to load.
+              regex: '^(?!electron$|\\./)',
+              allowTypeImports: true,
+              message: 'En preload/ solo electron se importa en runtime; el resto, con import type.'
+            }
+          ]
+        }
+      ]
+    }
+  },
   prettier
 )

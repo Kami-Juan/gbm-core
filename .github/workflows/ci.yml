@@ -39,3 +39,13 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
+      # Also proves drizzle-kit can still load drizzle.config.ts.
+      - name: Migrations match the schema
+        run: |
+          npm run db:generate
+          changes=$(git status --porcelain src/main/db/migrations)
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            echo '::error::El esquema cambió sin su migración. Ejecuta npm run db:generate y commitea el resultado.'
+            exit 1
+          fi

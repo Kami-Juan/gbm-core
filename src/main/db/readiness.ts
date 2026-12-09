@@ -1,21 +1,11 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, getTableName, sql } from 'drizzle-orm'
 
 import type { DbClient } from './client'
 import { role, user } from './schema'
-
-// Each slice that adds a table the app cannot run without lists it here.
-const REQUIRED_TABLES = [
-  'user',
-  'session',
-  'account',
-  'verification',
-  'username_history',
-  'role',
-  'role_permission'
-]
+import { tables } from './tables'
 
 export async function assertMigrated(db: DbClient): Promise<void> {
-  for (const table of REQUIRED_TABLES) {
+  for (const table of tables.map((entry) => getTableName(entry))) {
     const { rows } = await db.execute(
       sql`select to_regclass(${`public."${table}"`}) is not null as present`
     )

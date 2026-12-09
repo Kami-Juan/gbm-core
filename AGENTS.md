@@ -16,4 +16,4 @@ Five canonical roles, each label string equal to its role name (`needs-triage`, 
 
 ### Domain docs
 
-Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Before implementing a ticket, read `docs/agents/domain.md`: it maps the ticket to the design sections to read. Vocabulary is in `GLOSSARY.md`, decisions in `docs/adr/`.

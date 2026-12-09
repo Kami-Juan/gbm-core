@@ -19,7 +19,16 @@ async function createDatabaseIfMissing(url: URL, name: string): Promise<void> {
   maintenanceUrl.pathname = '/postgres'
 
   const client = new Client({ connectionString: maintenanceUrl.href })
-  await client.connect()
+
+  try {
+    await client.connect()
+  } catch (error) {
+    throw new Error(
+      `Los tests no pudieron conectar a PostgreSQL en ${url.host}. ` +
+        'Ejecuta npm run db:up o revisa TEST_DATABASE_URL.',
+      { cause: error }
+    )
+  }
 
   try {
     const existing = await client.query('select 1 from pg_database where datname = $1', [name])
