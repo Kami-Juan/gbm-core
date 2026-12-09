@@ -1,4 +1,5 @@
 import { eq, sql } from 'drizzle-orm'
+import type { Logger } from 'pino'
 
 import { createAuth } from '../../auth/auth'
 import { createId } from '../../platform/ids'
@@ -13,6 +14,7 @@ export type SeedInput = {
   password: string
   name: string
   resetAdminPassword: boolean
+  logger: Logger
 }
 
 export type SeedOutcome = {
@@ -23,7 +25,7 @@ export type SeedOutcome = {
 // The only way to create or recover the Seeded Admin. All or nothing.
 export function runSeed(db: DbClient, input: SeedInput): Promise<SeedOutcome> {
   return withTransaction(db, async (tx) => {
-    const auth = createAuth(tx, input.secret)
+    const auth = createAuth(tx, input.secret, input.logger)
     const [admin] = await tx.select().from(user).where(eq(user.role, 'admin')).limit(1)
 
     await assertUsernameIsNotSomeoneElses(tx, input.username, admin?.id)

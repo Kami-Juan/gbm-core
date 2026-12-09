@@ -44,7 +44,7 @@ function startApp({ available = true, log = logger } = {}) {
     encryption: { ...encryption, isAsyncEncryptionAvailable: async () => available },
     logger: log
   })
-  const auth = createAuth(db, SECRET)
+  const auth = createAuth(db, SECRET, log)
   const { requireAuth } = createAuthGuards({ auth, db, sessionStore })
   // Stands for any protected procedure of the app.
   const protectedProbe = procedure('test:protected')
@@ -63,7 +63,8 @@ beforeEach(async () => {
     username: 'admin',
     password: PASSWORD,
     name: 'Administrador',
-    resetAdminPassword: false
+    resetAdminPassword: false,
+    logger
   })
   userData = await mkdtemp(join(tmpdir(), 'gbm-auth-'))
 
@@ -87,7 +88,7 @@ const passwordChangeRequired = {
 async function createUser(username: string, { mustChangePassword = false } = {}) {
   const [userRole] = await db.select().from(role).where(eq(role.name, 'User'))
 
-  await createAuth(db, SECRET).api.createUser({
+  await createAuth(db, SECRET, logger).api.createUser({
     body: {
       email: `${username}@gbm.com`,
       name: 'Maria Lopez',
@@ -187,6 +188,19 @@ describe('auth:sign-in with other Users and wrong credentials', () => {
   })
 })
 
+describe('better-auth logging', () => {
+  it('stays quiet when someone mistypes their credentials', async () => {
+    const lines: string[] = []
+    const log = pino({ level: 'trace' }, { write: (line: string) => lines.push(line) })
+    const app = startApp({ log })
+
+    await signIn(app, 'admin', 'wrong-password')
+    await signIn(app, 'nobody', PASSWORD)
+
+    expect(lines).toEqual([])
+  })
+})
+
 describe('auth:get-session', () => {
   it('is null before signing in', async () => {
     await expect(startApp().dispatch('auth:get-session')).resolves.toEqual(signedOut)
@@ -265,8 +279,11 @@ describe('auth:sign-out', () => {
   })
 
   it('does not report success when the session could not be revoked', async () => {
-    const app = startApp()
+    const lines: string[] = []
+    const log = pino({ level: 'warn' }, { write: (line: string) => lines.push(line) })
+    const app = startApp({ log })
     await signIn(app)
+    const [token] = await sessionTokens()
     await db.execute(sql`
       create function keep_sessions() returns trigger language plpgsql
       as $$ begin raise exception 'delete refused'; end $$
@@ -284,6 +301,11 @@ describe('auth:sign-out', () => {
     } finally {
       await db.execute(sql`drop function keep_sessions cascade`)
     }
+
+    // better-auth swallowed the failure; the log is the only trace, without the token.
+    expect(lines.join('')).toContain('Failed to delete session from database')
+    expect(lines.join('')).toContain('delete refused')
+    expect(lines.join('')).not.toContain(token)
 
     // Still signed in, so signing out can be retried.
     await expect(app.dispatch('auth:sign-out')).resolves.toMatchObject({ ok: true })
@@ -324,7 +346,7 @@ describe('pending password change', () => {
 
   it('is cleared by changing the password, keeping this session only', async () => {
     const app = await signedInAsPending()
-    const elsewhere = createAuth(db, SECRET)
+    const elsewhere = createAuth(db, SECRET, logger)
     await elsewhere.api.signInUsername({ body: { username: 'maria', password: PASSWORD } })
     const before = await sessionTokens()
 

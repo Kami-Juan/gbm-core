@@ -43,13 +43,15 @@ function requireSeedEnv() {
 async function main(): Promise<void> {
   const { values } = parseArgs({ options: { 'reset-admin-password': { type: 'boolean' } } })
   const { databaseUrl, ...input } = requireSeedEnv()
-  const database = await connectDatabase(databaseUrl, pino({ level: 'silent' }))
+  const logger = pino({ level: 'silent' })
+  const database = await connectDatabase(databaseUrl, logger)
 
   try {
     await assertMigrated(database.db)
 
     const outcome = await runSeed(database.db, {
       ...input,
+      logger: pino({ level: 'error' }),
       resetAdminPassword: values['reset-admin-password'] ?? false
     })
 

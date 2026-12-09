@@ -89,6 +89,7 @@ src/
       auth.ts                    # better-auth
       auth.helpers.ts            # authHeaders(token), resolveSession
       auth.queries.ts            # lectura de rol y permisos
+      auth.logger.ts             # errores de better-auth a pino, sin parámetros
       auth.guard.ts              # requireAuth, requireSeededAdmin
       auth.procedures.ts
     modules/
