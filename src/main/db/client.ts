@@ -3,8 +3,10 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
 import type { Logger } from 'pino'
 
+export type DbClient = NodePgDatabase
+
 export type Database = {
-  db: NodePgDatabase
+  db: DbClient
   close: () => Promise<void>
 }
 

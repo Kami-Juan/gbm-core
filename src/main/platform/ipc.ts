@@ -1,15 +1,15 @@
-import type { IpcMain, IpcMainInvokeEvent } from 'electron'
+import type { IpcMain } from 'electron'
 
 import { AppError, toErrorEnvelope } from './errors'
 import { createId } from './ids'
 import type { Router } from './router'
-import { isAppUrl } from './sender'
+import { isAppFrame } from './sender'
 
 // One IPC channel per procedure, answered only for the app's own top frame.
-export function registerIpcHandlers(ipcMain: IpcMain, router: Router, appUrl: string): void {
+export function registerIpcHandlers(ipcMain: IpcMain, router: Router, entryUrl: string): void {
   for (const channel of router.channels) {
     ipcMain.handle(channel, (event, input: unknown) => {
-      if (!isFromApp(event, appUrl)) {
+      if (!isAppFrame(event.senderFrame, event.sender.mainFrame, entryUrl)) {
         return toErrorEnvelope(
           new AppError('forbidden', 'Origen de la solicitud no permitido.', {
             reason: 'untrusted_sender'
@@ -21,10 +21,4 @@ export function registerIpcHandlers(ipcMain: IpcMain, router: Router, appUrl: st
       return router.dispatch(channel, input)
     })
   }
-}
-
-function isFromApp({ sender, senderFrame }: IpcMainInvokeEvent, appUrl: string): boolean {
-  return (
-    senderFrame !== null && senderFrame === sender.mainFrame && isAppUrl(senderFrame.url, appUrl)
-  )
 }

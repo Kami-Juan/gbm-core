@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isAppUrl } from './sender'
+import { isAppFrame, isAppUrl } from './sender'
 
 describe('isAppUrl with a packaged renderer', () => {
   const entry = 'file:///opt/GBM%20Core/renderer/index.html'
@@ -43,5 +43,28 @@ describe('isAppUrl with the dev server', () => {
     'file:///opt/renderer/index.html'
   ])('rejects %j', (url) => {
     expect(isAppUrl(url, entry)).toBe(false)
+  })
+})
+
+describe('isAppFrame', () => {
+  const entry = 'file:///opt/renderer/index.html'
+  const mainFrame = { url: entry }
+
+  it('trusts the top frame showing the app', () => {
+    expect(isAppFrame(mainFrame, mainFrame, entry)).toBe(true)
+  })
+
+  it('rejects a subframe, even one showing the app', () => {
+    expect(isAppFrame({ url: entry }, mainFrame, entry)).toBe(false)
+  })
+
+  it('rejects the top frame once it shows another page', () => {
+    const foreign = { url: 'https://example.com/' }
+
+    expect(isAppFrame(foreign, foreign, entry)).toBe(false)
+  })
+
+  it('rejects a frame that is already gone', () => {
+    expect(isAppFrame(null, mainFrame, entry)).toBe(false)
   })
 })

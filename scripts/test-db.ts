@@ -37,7 +37,7 @@ export default async function setup(project: TestProject): Promise<void> {
   const url = new URL(process.env.TEST_DATABASE_URL ?? DEFAULT_TEST_DATABASE_URL)
   const name = decodeURIComponent(url.pathname.slice(1))
 
-  // Tests own this database and wipe it, so never point them at real data.
+  // Tests write to this database freely, so never point them at real data.
   if (!name.endsWith('_test')) {
     throw new Error(`TEST_DATABASE_URL must name a database ending in "_test", got "${name}"`)
   }

@@ -17,3 +17,10 @@ export function isAppUrl(url: string, entryUrl: string): boolean {
     return false
   }
 }
+
+type Frame = { url: string }
+
+// IPC is only accepted from the window's top frame while it shows the app.
+export function isAppFrame(senderFrame: Frame | null, mainFrame: Frame, entryUrl: string): boolean {
+  return senderFrame !== null && senderFrame === mainFrame && isAppUrl(senderFrame.url, entryUrl)
+}
