@@ -2,17 +2,19 @@ import { USERNAME_PATTERN } from '@shared/username'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { admin, bearer, username } from 'better-auth/plugins'
+import type { Logger } from 'pino'
 
 import type { DbClient } from '../db/client'
 import * as schema from '../db/schema'
 import { createId } from '../platform/ids'
+import { authLogger } from './auth.logger'
 
 const DAY_IN_SECONDS = 60 * 60 * 24
 
 export type Auth = ReturnType<typeof createAuth>
 
 // Runs in-process and is only called through `auth.api` (ADR 0002).
-export function createAuth(db: DbClient, secret: string) {
+export function createAuth(db: DbClient, secret: string, logger: Logger) {
   return betterAuth({
     secret,
     // Symbolic: nothing listens, and no mailer is ever configured.
@@ -42,7 +44,7 @@ export function createAuth(db: DbClient, secret: string) {
       bearer()
     ],
     advanced: { database: { generateId: () => createId() }, useSecureCookies: false },
-    // Failures reach the caller as errors, which the procedure router logs.
-    logger: { disabled: true }
+    // Some failures never reach the caller (sign-out swallows them): keep their trace.
+    logger: authLogger(logger)
   })
 }

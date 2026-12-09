@@ -28,6 +28,8 @@ The backend design lives in `docs/design/backend-foundation.md`. Start from the 
 
 Section §3 is normative for file placement: `src/main/app/` for bootstrap and window, `src/main/platform/` for env, logging and IDs, and `src/preload/index.d.ts` for the `window.api` declaration.
 
+Before writing or changing a call to `auth.api.*`, read `docs/agents/better-auth.md`: several calls succeed without doing what their name says.
+
 Fetch #1 only when the ticket or the design leaves scope unclear; do not re-read the parent spec for every ticket.
 
 ## File structure

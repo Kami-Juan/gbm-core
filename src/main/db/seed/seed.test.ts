@@ -12,7 +12,8 @@ import { truncateAll } from '../truncate-all'
 
 const run = promisify(execFile)
 const testDatabaseUrl = inject('testDatabaseUrl')
-const database = createDatabase(testDatabaseUrl, pino({ level: 'silent' }))
+const logger = pino({ level: 'silent' })
+const database = createDatabase(testDatabaseUrl, logger)
 const { db } = database
 
 const SECRET = 'test-secret-test-secret-test-secret'
@@ -47,7 +48,7 @@ async function seed({ args = [], env = {} }: SeedOptions = {}) {
 }
 
 function signIn(username: string, password: string) {
-  return createAuth(db, SECRET).api.signInUsername({ body: { username, password } })
+  return createAuth(db, SECRET, logger).api.signInUsername({ body: { username, password } })
 }
 
 async function snapshot() {

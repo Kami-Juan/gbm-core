@@ -27,7 +27,8 @@ describe('assertDatabaseReady', () => {
       username: 'admin',
       password: 'initial-password',
       name: 'Administrador',
-      resetAdminPassword: false
+      resetAdminPassword: false,
+      logger
     })
 
     await expect(assertDatabaseReady(database.db)).resolves.toBeUndefined()
