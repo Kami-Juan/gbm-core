@@ -311,7 +311,7 @@ npm run db:seed -- --reset-admin-password
 
 - `SEED_ADMIN_USERNAME`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME`.
 - Si ya existe un admin y no hay flag: no hace nada y sale con éxito.
-- `--reset-admin-password`: actualiza la contraseña del admin existente, desbanea y limpia `mustChangePassword`. Usa el adapter interno de better-auth (`auth.$context.internalAdapter.updatePassword`) porque no hay sesión de admin previa. Es la única grieta deliberada; se cubre con test y versión pinneada.
+- `--reset-admin-password`: actualiza la contraseña del admin existente, desbanea, limpia `mustChangePassword` y revoca sus sesiones. Usa el adapter interno de better-auth (`auth.$context.internalAdapter.updatePassword`) porque no hay sesión de admin previa. Es la única grieta deliberada; se cubre con test y versión pinneada.
 - Si el username del seed ya existe como usuario no-admin o está reservado en `username_history`: falla con mensaje claro; no promueve silenciosamente.
 
 ---
@@ -787,13 +787,13 @@ No hay `AUTH_HTTP_PORT`, `AUTH_BASE_URL` ni `AUTH_CLIENT_ID`.
 ### 11.2 Pasos
 
 1. Verificar migraciones aplicadas; si faltan, fallar con instrucción.
-2. Crear Admin Role (`isSystem = true`) si no existe.
-3. Crear rol `User` con `clients:read` y `projects:read` si no existe. No sobrescribir permisos si ya existe.
-4. Buscar usuario con `role = 'admin'`.
+2. Si el username del seed pertenece a un no-admin o está reservado en `username_history` por otro usuario: fallar con mensaje claro.
+3. Buscar usuario con `role = 'admin'`.
    - Existe y sin flag: no-op.
-   - Existe y `--reset-admin-password`: actualizar hash, desbanear, limpiar `mustChangePassword`.
-   - No existe: verificar que el username esté libre en `username_history`; crear vía `auth.api.signUpEmail`; setear `role='admin'`, `roleId` del Admin Role, `mustChangePassword=false`; insertar el username en `username_history`.
-5. Si el username pertenece a un no-admin o está reservado en `username_history`: fallar con mensaje claro.
+   - Existe y `--reset-admin-password`: actualizar hash, desbanear, limpiar `mustChangePassword` y revocar sus sesiones.
+   - No existe: crear el Admin Role (`isSystem = true`) si falta; crear el rol `User` con `clients:read` y `projects:read` si falta, sin sobrescribir permisos; crear el admin vía `auth.api.createUser` (sin headers, con `role='admin'` y `data: { username, roleId, mustChangePassword: false }`); insertar el username en `username_history`.
+
+Todo corre en una transacción. Los roles se siembran una sola vez, junto con el admin, para que un rol `User` renombrado o borrado no reaparezca.
 
 ### 11.3 Idempotencia
 

@@ -1,6 +1,9 @@
 import { config } from 'dotenv'
 import { z } from 'zod'
 
+// Relative on purpose: drizzle-kit loads this file without the path aliases.
+import { USERNAME_PATTERN } from '../../shared/username'
+
 config({ quiet: true })
 
 const DEFAULT_DATABASE_URL = 'postgresql://gbm:gbm@127.0.0.1:5433/gbm_core'
@@ -17,10 +20,7 @@ const envSchema = z.object({
 
   // Required by the auth and seed slices, validated here when present.
   BETTER_AUTH_SECRET: z.string().min(32).optional(),
-  SEED_ADMIN_USERNAME: z
-    .string()
-    .regex(/^[a-z0-9._]{3,30}$/)
-    .optional(),
+  SEED_ADMIN_USERNAME: z.string().regex(USERNAME_PATTERN).optional(),
   SEED_ADMIN_PASSWORD: z.string().min(8).max(128).optional(),
   SEED_ADMIN_NAME: z.string().min(2).max(80).optional()
 })
@@ -28,7 +28,9 @@ const envSchema = z.object({
 export type Env = z.infer<typeof envSchema>
 
 export function parseEnv(source: NodeJS.ProcessEnv): Env {
-  const result = envSchema.safeParse(source)
+  // An empty variable counts as unset.
+  const defined = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ''))
+  const result = envSchema.safeParse(defined)
 
   if (!result.success) {
     const details = result.error.issues

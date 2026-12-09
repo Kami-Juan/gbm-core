@@ -9,6 +9,8 @@ export default defineConfig({
     }
   },
   test: {
+    // Database tests share gbm_core_test and truncate it, so files run one at a time.
+    fileParallelism: false,
     projects: [
       {
         extends: true,

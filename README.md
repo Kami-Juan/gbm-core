@@ -14,10 +14,17 @@ npm install
 cp .env.example .env
 npm run db:up
 npm run db:migrate
+npm run db:seed
 npm run dev
 ```
 
-`npm run dev` abre el shell de Electron con React, Tailwind CSS y shadcn/ui. Si PostgreSQL no responde, la aplicación muestra un error y no abre la ventana. La autenticación se incorpora en los siguientes tickets del backend.
+`npm run dev` abre el shell de Electron con React, Tailwind CSS y shadcn/ui. Si PostgreSQL no responde, faltan migraciones o no existe un admin, la aplicación muestra un error y no abre la ventana. El inicio de sesión se incorpora en los siguientes tickets del backend.
+
+`npm run db:seed` crea los roles `Admin` y `User` y el Seeded Admin a partir de `BETTER_AUTH_SECRET` (32+ caracteres) y `SEED_ADMIN_*`. Es idempotente y la aplicación nunca lo ejecuta sola. Para recuperar el acceso del admin con la contraseña de `SEED_ADMIN_PASSWORD`:
+
+```bash
+npm run db:seed -- --reset-admin-password
+```
 
 `npm test` (y por tanto `npm run check`) necesita PostgreSQL en marcha: crea y migra la base `gbm_core_test`. Para usar otra, define `TEST_DATABASE_URL`; su nombre debe terminar en `_test`.
 
@@ -42,8 +49,7 @@ PostgreSQL se publica en el puerto `5433` por defecto para no chocar con una ins
 | `npm run db:down`      | Detiene PostgreSQL.                               |
 | `npm run db:generate`  | Genera una migración a partir del esquema.        |
 | `npm run db:migrate`   | Aplica las migraciones a `DATABASE_URL`.          |
-
-`better-auth` ya está instalado para fijar un único lockfile; se conecta en los tickets de autenticación. Por eso aparece en `ignoreDependencies` de `knip.config.ts`.
+| `npm run db:seed`      | Crea roles y Seeded Admin (explícito).            |
 
 ## Estructura
 
@@ -51,7 +57,8 @@ PostgreSQL se publica en el puerto `5433` por defecto para no chocar con una ins
 src/
   main/       proceso principal de Electron
     app/        arranque y ventana
-    db/         conexión, esquema y migraciones
+    auth/       better-auth en proceso
+    db/         conexión, esquema, migraciones y seed
     platform/   pipeline de procedimientos, errores, IPC, logs
     modules/    un directorio por módulo; index.ts los compone
   preload/    bridge tipado expuesto como window.api

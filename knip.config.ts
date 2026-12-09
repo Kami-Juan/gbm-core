@@ -5,10 +5,7 @@ const config: KnipConfig = {
   paths: {
     '@/*': ['src/renderer/src/*'],
     '@shared/*': ['src/shared/*']
-  },
-  // Installed up front so every backend ticket shares one lockfile. It becomes
-  // reachable in the auth slices (#4, #5).
-  ignoreDependencies: ['better-auth']
+  }
 }
 
 export default config

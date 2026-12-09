@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 
 import { connectDatabase } from '../db/client'
+import { assertDatabaseReady } from '../db/readiness'
 import { createProcedures } from '../modules'
 import { loadEnv } from '../platform/env'
 import { registerIpcHandlers } from '../platform/ipc'
@@ -19,6 +20,7 @@ export async function bootstrap(): Promise<void> {
 
   const database = await connectDatabase(env.DATABASE_URL, logger)
   app.on('will-quit', () => void database.close())
+  await assertDatabaseReady(database.db)
 
   const router = createRouter(createProcedures({ db: database.db }), { logger })
   const entryUrl = rendererEntryUrl()
