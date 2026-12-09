@@ -9,7 +9,16 @@ export default defineConfig({
     }
   },
   test: {
-    environment: 'node',
-    include: ['src/**/*.test.ts']
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'main',
+          environment: 'node',
+          include: ['src/**/*.test.ts'],
+          globalSetup: ['scripts/test-db.ts']
+        }
+      }
+    ]
   }
 })

@@ -1,10 +1,18 @@
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
-import { BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, shell } from 'electron'
+
+// The page the window loads, and the only origin whose IPC calls are accepted.
+export function rendererEntryUrl(): string {
+  const devServerUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL
+
+  return devServerUrl ?? pathToFileURL(join(__dirname, '../renderer/index.html')).href
+}
 
 // Index.html carries the CSP meta tag. electron.vite.config.ts injects a
 // restrictive policy for production and a HMR-friendly one during dev.
-export function createWindow(): BrowserWindow {
+export function createWindow(entryUrl: string): BrowserWindow {
   const window = new BrowserWindow({
     width: 1200,
     height: 800,
@@ -34,13 +42,7 @@ export function createWindow(): BrowserWindow {
     return { action: 'deny' }
   })
 
-  const rendererUrl = process.env.ELECTRON_RENDERER_URL
-
-  if (rendererUrl) {
-    void window.loadURL(rendererUrl)
-  } else {
-    void window.loadFile(join(__dirname, '../renderer/index.html'))
-  }
+  void window.loadURL(entryUrl)
 
   return window
 }

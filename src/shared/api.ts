@@ -1,3 +1,6 @@
+import type { Envelope } from './contracts/common.contract'
+import type { SystemHealth } from './contracts/system.contract'
+
 type AppRuntime = {
   platform: string
   versions: {
@@ -9,4 +12,7 @@ type AppRuntime = {
 
 export type PreloadApi = {
   runtime: AppRuntime
+  system: {
+    health: () => Promise<Envelope<SystemHealth>>
+  }
 }

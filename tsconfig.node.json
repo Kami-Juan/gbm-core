@@ -6,9 +6,11 @@
     "types": ["node"]
   },
   "include": [
+    "drizzle.config.ts",
     "electron.vite.config.ts",
     "knip.config.ts",
     "vitest.config.mts",
+    "scripts/**/*.ts",
     "src/main/**/*.ts",
     "src/preload/index.ts",
     "src/shared/**/*.ts"

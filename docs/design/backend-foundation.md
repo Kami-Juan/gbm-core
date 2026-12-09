@@ -77,6 +77,7 @@ src/
     platform/
       procedure.ts               # pipeline input → auth → permiso → handler
       router.ts                  # registro de procedimientos
+      ipc.ts                     # un handler IPC por canal
       errors.ts                  # AppError + envelope
       pagination.ts              # listQuery, buildOrderBy, paginate
       ids.ts                     # uuidv7
@@ -90,6 +91,8 @@ src/
       auth.guard.ts              # requireAuth, requireSeededAdmin
       auth.procedures.ts
     modules/
+      system/
+        system.procedures.ts     # system:health
       users/
         users.repository.ts
         users.service.ts
@@ -192,7 +195,7 @@ class AppError extends Error {
 }
 ```
 
-- `reason` es específico y estable: `duplicate_username`, `username_reserved`, `role_in_use`, `client_has_projects`, `invalid_status_transition`, `seeded_admin_protected`, `password_change_required`.
+- `reason` es específico y estable: `duplicate_username`, `username_reserved`, `role_in_use`, `client_has_projects`, `invalid_status_transition`, `seeded_admin_protected`, `password_change_required`, `unknown_channel`, `untrusted_sender`.
 - `message` es texto para el usuario (español).
 - Los errores de Postgres nunca se exponen; se loguean con `requestId`.
 - `validation_error` devuelve `details: { fields: Record<string, string[]> }`.
