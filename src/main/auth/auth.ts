@@ -9,6 +9,8 @@ import { createId } from '../platform/ids'
 
 const DAY_IN_SECONDS = 60 * 60 * 24
 
+export type Auth = ReturnType<typeof createAuth>
+
 // Runs in-process and is only called through `auth.api` (ADR 0002).
 export function createAuth(db: DbClient, secret: string) {
   return betterAuth({

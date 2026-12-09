@@ -88,6 +88,7 @@ src/
     auth/
       auth.ts                    # better-auth
       auth.helpers.ts            # authHeaders(token), resolveSession
+      auth.queries.ts            # lectura de rol y permisos
       auth.guard.ts              # requireAuth, requireSeededAdmin
       auth.procedures.ts
     modules/
@@ -195,7 +196,7 @@ class AppError extends Error {
 }
 ```
 
-- `reason` es específico y estable: `duplicate_username`, `username_reserved`, `role_in_use`, `client_has_projects`, `invalid_status_transition`, `seeded_admin_protected`, `password_change_required`, `unknown_channel`, `untrusted_sender`.
+- `reason` es específico y estable: `duplicate_username`, `username_reserved`, `role_in_use`, `client_has_projects`, `invalid_status_transition`, `seeded_admin_protected`, `password_change_required`, `invalid_credentials`, `unknown_channel`, `untrusted_sender`.
 - `message` es texto para el usuario (español).
 - Los errores de Postgres nunca se exponen; se loguean con `requestId`.
 - `validation_error` devuelve `details: { fields: Record<string, string[]> }`.
@@ -243,7 +244,7 @@ email = `${username}@gbm.com`
 
 - `auth.api.signInUsername` devuelve `{ token, user }`.
 - El main guarda el token cifrado con `safeStorage` en `app.getPath('userData')/auth.session`.
-- Si `safeStorage.isEncryptionAvailable()` es false, el token vive solo en memoria y la sesión no sobrevive al reinicio. Se loguea un warning.
+- Si `safeStorage.isAsyncEncryptionAvailable()` resuelve false (API asíncrona; la síncrona está deprecada), el token vive solo en memoria y la sesión no sobrevive al reinicio. Se loguea un warning.
 - Al arrancar: descifrar, llamar `auth.api.getSession({ headers: authHeaders(token) })`, y limpiar si expiró o es inválida.
 - Al cerrar sesión: `auth.api.signOut`, borrar archivo y memoria.
 - El renderer solo recibe `SessionUser`; nunca el token.
@@ -765,6 +766,8 @@ Reglas:
 | list.pageSize               | 1-100                                                                                    |
 | list.search                 | max 100                                                                                  |
 
+Al cambiar la propia contraseña, la nueva debe ser distinta de la actual.
+
 Todos los inputs usan Zod `.strict()`; los updates exigen al menos un campo.
 
 ---
@@ -829,7 +832,7 @@ Los tests afirman comportamiento observable. Sin mocks de Drizzle ni repositorio
 
 - **Router de procedimientos** (principal): se invoca directamente (sin IPC) contra `gbm_core_test`.
 - **CLI del seed**: se ejecuta contra la misma base.
-- `safeStorage` queda detrás de `SessionStore`; los tests inyectan uno en memoria.
+- `safeStorage` queda detrás de `SessionStore`; los tests le inyectan un cifrado falso y un directorio temporal.
 - La validación del emisor IPC se prueba sin Electron.
 
 ### 13.2 Casos

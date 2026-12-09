@@ -1,5 +1,8 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { join } from 'node:path'
 
+import { app, BrowserWindow, ipcMain, safeStorage } from 'electron'
+
+import { createAuth } from '../auth/auth'
 import { connectDatabase } from '../db/client'
 import { assertDatabaseReady } from '../db/readiness'
 import { createProcedures } from '../modules'
@@ -7,6 +10,7 @@ import { loadEnv } from '../platform/env'
 import { registerIpcHandlers } from '../platform/ipc'
 import { createLogger } from '../platform/logger'
 import { createRouter } from '../platform/router'
+import { createSessionStore } from '../platform/session-store'
 import { createWindow, rendererEntryUrl } from './window'
 
 export async function bootstrap(): Promise<void> {
@@ -18,11 +22,22 @@ export async function bootstrap(): Promise<void> {
 
   logger.info({ platform: process.platform }, 'starting GBM Core')
 
+  if (!env.BETTER_AUTH_SECRET) {
+    throw new Error('Falta BETTER_AUTH_SECRET (32 caracteres o más) en el archivo .env.')
+  }
+
   const database = await connectDatabase(env.DATABASE_URL, logger)
   app.on('will-quit', () => void database.close())
   await assertDatabaseReady(database.db)
 
-  const router = createRouter(createProcedures({ db: database.db }), { logger })
+  const auth = createAuth(database.db, env.BETTER_AUTH_SECRET)
+  const sessionStore = createSessionStore({
+    filePath: join(app.getPath('userData'), 'auth.session'),
+    encryption: safeStorage,
+    logger
+  })
+  const procedures = createProcedures({ db: database.db, auth, sessionStore })
+  const router = createRouter(procedures, { logger })
   const entryUrl = rendererEntryUrl()
 
   registerIpcHandlers(ipcMain, router, entryUrl)
