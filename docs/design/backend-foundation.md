@@ -774,7 +774,7 @@ Todos los inputs usan Zod `.strict()`; los updates exigen al menos un campo.
 ### 11.1 Variables
 
 ```env
-DATABASE_URL=postgresql://gbm:gbm@127.0.0.1:5432/gbm_core
+DATABASE_URL=postgresql://gbm:gbm@127.0.0.1:5433/gbm_core
 BETTER_AUTH_SECRET=<32+ chars>
 SEED_ADMIN_USERNAME=admin
 SEED_ADMIN_PASSWORD=<8+ chars>
@@ -823,21 +823,23 @@ No hay `AUTH_HTTP_PORT`, `AUTH_BASE_URL` ni `AUTH_CLIENT_ID`.
 
 ## 13. Testing
 
-### 13.1 Unitarios
+### 13.1 Seams
 
-- Servicios con repositorios fake.
-- Guards: admin bypass, permiso faltante, `mustChangePassword`.
-- Validación de claves de permiso.
-- Transiciones de estado.
-- Paginación y orden (whitelist, tiebreaker).
-- Borrado bloqueado (cliente con proyectos, rol en uso).
+Los tests afirman comportamiento observable. Sin mocks de Drizzle ni repositorios fake, y sin afirmar llamadas entre servicios.
 
-### 13.2 Integración
+- **Router de procedimientos** (principal): se invoca directamente (sin IPC) contra `gbm_core_test`.
+- **CLI del seed**: se ejecuta contra la misma base.
+- `safeStorage` queda detrás de `SessionStore`; los tests inyectan uno en memoria.
+- La validación del emisor IPC se prueba sin Electron.
 
-- Procedimientos invocados directamente (sin IPC) contra `gbm_core_test`.
+### 13.2 Casos
+
 - Migraciones una vez; truncate entre tests.
 - Flujos: seed admin, login, cambio obligatorio, reset, desactivar/reactivar, CRUD de roles, clientes y proyectos.
-- Verificar que el token nunca aparece en respuestas.
+- Guards: admin bypass, permiso faltante, `mustChangePassword`.
+- Validación de claves de permiso, transiciones de estado, paginación y orden (whitelist, tiebreaker).
+- Borrado bloqueado (cliente con proyectos, rol en uso).
+- El token nunca aparece en respuestas.
 
 ### 13.3 Herramientas
 
@@ -857,7 +859,7 @@ Checklist para agregar un módulo:
 4. Agregar repository, service y `*.queries.ts` si hay joins.
 5. Agregar `*.procedures.ts`.
 6. Registrar el módulo en `main/modules/index.ts`.
-7. Tests unitarios + integración.
+7. Tests a través del router (§13.1).
 
 Lo que sostiene la escala:
 
