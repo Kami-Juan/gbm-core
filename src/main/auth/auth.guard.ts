@@ -7,7 +7,7 @@ import type { SessionStore } from '../platform/session-store'
 import type { Auth } from './auth'
 import { resolveSession } from './auth.helpers'
 
-type Dependencies = {
+export type AuthDependencies = {
   auth: Auth
   db: DbClient
   sessionStore: SessionStore
@@ -18,7 +18,7 @@ export type AuthContext = RequestContext & {
   user: SessionUser
 }
 
-export function createAuthGuards({ auth, db, sessionStore }: Dependencies) {
+export function createAuthGuards({ auth, db, sessionStore }: AuthDependencies) {
   // The stored session, if it is still valid; a dead token is forgotten.
   async function currentSession(): Promise<{ token: string; user: SessionUser } | null> {
     const token = await sessionStore.read()

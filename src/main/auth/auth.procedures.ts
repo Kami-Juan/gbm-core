@@ -6,21 +6,13 @@ import {
 } from '@shared/contracts/auth.contract'
 import { APIError } from 'better-auth/api'
 
-import type { DbClient } from '../db/client'
 import { AppError } from '../platform/errors'
 import { type Procedure, procedure } from '../platform/procedure'
-import type { SessionStore } from '../platform/session-store'
 import type { Auth } from './auth'
-import { createAuthGuards } from './auth.guard'
+import { type AuthDependencies, createAuthGuards } from './auth.guard'
 import { authHeaders, resolveSession } from './auth.helpers'
 
-type Dependencies = {
-  auth: Auth
-  db: DbClient
-  sessionStore: SessionStore
-}
-
-export function authProcedures(dependencies: Dependencies): Procedure[] {
+export function authProcedures(dependencies: AuthDependencies): Procedure[] {
   const { auth, db, sessionStore } = dependencies
   const { currentSession, requireAuthAllowingPendingPassword } = createAuthGuards(dependencies)
 
@@ -46,7 +38,14 @@ export function authProcedures(dependencies: Dependencies): Procedure[] {
   const signOut = procedure('auth:sign-out')
     .use(requireAuthAllowingPendingPassword)
     .handler(async ({ ctx }): Promise<void> => {
-      await auth.api.signOut({ headers: authHeaders(ctx.token) })
+      const headers = authHeaders(ctx.token)
+      await auth.api.signOut({ headers })
+
+      // better-auth swallows a failed delete: only forget a token that is really dead.
+      if (await auth.api.getSession({ headers })) {
+        throw new Error('The session was not revoked')
+      }
+
       await sessionStore.clear()
     })
 
@@ -93,9 +92,10 @@ async function createSessionToken(auth: Auth, input: SignInInput): Promise<strin
 
 function rejectWrongCurrentPassword(error: unknown): never {
   if (error instanceof APIError && error.body?.code === 'INVALID_PASSWORD') {
-    throw new AppError('validation_error', 'La contraseña actual no es correcta.', {
-      reason: 'invalid_credentials',
-      details: { fields: { currentPassword: ['La contraseña actual no es correcta.'] } }
+    const message = 'La contraseña actual no es correcta.'
+
+    throw new AppError('validation_error', message, {
+      details: { fields: { currentPassword: [message] } }
     })
   }
 

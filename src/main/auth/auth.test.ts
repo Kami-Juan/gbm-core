@@ -2,7 +2,7 @@ import { access, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { pino } from 'pino'
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest'
 
@@ -262,6 +262,32 @@ describe('auth:sign-out', () => {
     await expect(access(join(userData, 'auth.session'))).rejects.toThrow()
     await expect(app.dispatch('test:protected')).resolves.toMatchObject(unauthorized)
     await expect(startApp().dispatch('auth:get-session')).resolves.toEqual(signedOut)
+  })
+
+  it('does not report success when the session could not be revoked', async () => {
+    const app = startApp()
+    await signIn(app)
+    await db.execute(sql`
+      create function keep_sessions() returns trigger language plpgsql
+      as $$ begin raise exception 'delete refused'; end $$
+    `)
+    await db.execute(sql`
+      create trigger keep_sessions before delete on session
+      for each statement execute function keep_sessions()
+    `)
+
+    try {
+      await expect(app.dispatch('auth:sign-out')).resolves.toMatchObject({
+        ok: false,
+        error: { code: 'internal_error' }
+      })
+    } finally {
+      await db.execute(sql`drop function keep_sessions cascade`)
+    }
+
+    // Still signed in, so signing out can be retried.
+    await expect(app.dispatch('auth:sign-out')).resolves.toMatchObject({ ok: true })
+    expect(await sessionTokens()).toEqual([])
   })
 
   it('requires a session', async () => {

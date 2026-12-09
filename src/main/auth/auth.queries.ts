@@ -1,14 +1,12 @@
 // Read-only: the Role and Permissions behind a signed-in User.
-import { type Permission, PERMISSIONS } from '@shared/permissions'
+import type { SessionUser } from '@shared/contracts/auth.contract'
+import { PERMISSIONS } from '@shared/permissions'
 import { eq } from 'drizzle-orm'
 
 import type { DbClient } from '../db/client'
 import { role, rolePermission } from '../db/schema'
 
-export type RoleAccess = {
-  role: { id: string; name: string; isSystem: boolean }
-  permissions: Permission[]
-}
+type RoleAccess = Pick<SessionUser, 'role' | 'permissions'>
 
 export async function findRoleAccess(db: DbClient, roleId: string): Promise<RoleAccess> {
   const [found] = await db

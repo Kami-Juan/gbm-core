@@ -74,7 +74,7 @@ Las decisiones de arquitectura están en `docs/adr/` y el vocabulario del domini
 ```ts
 procedure('clients:get')
   .input(getClientInput) // opcional; sin él no se acepta payload
-  .use(requireAuth) // guards, en orden; lanzan AppError. Bloquea el cambio de contraseña pendiente
+  .use(requireAuth) // guards, en orden; lanzan AppError. Rechaza si hay un cambio de contraseña pendiente
   .handler(async ({ input, ctx }) => clientsService.get(input.id, ctx))
 ```
 
