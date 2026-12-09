@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm'
 
 import { createAuth } from '../../auth/auth'
 import { createId } from '../../platform/ids'
+import { withTransaction } from '../../platform/transaction'
 import type { DbClient } from '../client'
 import { role, rolePermission, session, user, usernameHistory } from '../schema'
 import { ADMIN_ROLE, USER_ROLE } from './seed.data'
@@ -14,23 +15,24 @@ export type SeedInput = {
   resetAdminPassword: boolean
 }
 
-export type SeedOutcome =
-  | { admin: 'created'; username: string }
-  | { admin: 'password-reset'; username: string }
-  | { admin: 'unchanged'; username: string }
+export type SeedOutcome = {
+  admin: 'created' | 'password-reset' | 'unchanged'
+  username: string
+}
 
 // The only way to create or recover the Seeded Admin. All or nothing.
 export function runSeed(db: DbClient, input: SeedInput): Promise<SeedOutcome> {
-  return db.transaction(async (tx) => {
+  return withTransaction(db, async (tx) => {
     const auth = createAuth(tx, input.secret)
     const [admin] = await tx.select().from(user).where(eq(user.role, 'admin')).limit(1)
 
     await assertUsernameIsNotSomeoneElses(tx, input.username, admin?.id)
 
-    const adminRoleId = await ensureAdminRole(tx)
-    await ensureUserRole(tx)
-
     if (!admin) {
+      // Roles are seeded once, with the admin: later renames and deletes stick.
+      const adminRoleId = await ensureAdminRole(tx)
+      await ensureUserRole(tx)
+
       const created = await auth.api.createUser({
         body: {
           // Hidden, only because better-auth requires a unique email.

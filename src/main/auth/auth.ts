@@ -32,6 +32,8 @@ export function createAuth(db: DbClient, secret: string) {
     plugins: [
       username({
         displayUsername: false,
+        // Lowercase first, so `Admin` signs in as `admin`.
+        validationOrder: { username: 'post-normalization' },
         usernameValidator: (value) => USERNAME_PATTERN.test(value)
       }),
       admin({ adminRoles: ['admin'], defaultRole: 'user' }),

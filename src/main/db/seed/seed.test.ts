@@ -134,6 +134,22 @@ describe('db:seed', () => {
     expect(await snapshot()).toEqual(before)
   })
 
+  it('does not recreate a User role the Seeded Admin renamed', async () => {
+    await seed()
+    await db.update(role).set({ name: 'Viewer' }).where(eq(role.name, 'User'))
+    const before = await snapshot()
+
+    await seed()
+
+    expect(await snapshot()).toEqual(before)
+  })
+
+  it('lets the Seeded Admin sign in whatever the username casing', async () => {
+    await seed()
+
+    await expect(signIn('Admin', PASSWORD)).resolves.toMatchObject({ token: expect.any(String) })
+  })
+
   it('resets the password, unbans and clears the pending change with the flag', async () => {
     await seed()
     await db

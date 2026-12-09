@@ -1,6 +1,7 @@
 import { config } from 'dotenv'
 import { z } from 'zod'
 
+// Relative on purpose: drizzle-kit loads this file without the path aliases.
 import { USERNAME_PATTERN } from '../../shared/username'
 
 config({ quiet: true })
