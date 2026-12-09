@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-edited.mjs\""
+            "command": "node -e \"const f=JSON.parse(require('fs').readFileSync(0,'utf8')).tool_input?.file_path,d=process.env.CLAUDE_PROJECT_DIR;if(!f?.startsWith(d+'/'))process.exit();const run=(...a)=>require('child_process').spawnSync('npx',a,{cwd:d,stdio:'ignore'});if(/\\.(m?[jt]sx?|cjs)$/.test(f))run('eslint','--fix','--fix-type','layout',f);run('prettier','--write','--ignore-unknown',f)\""
           }
         ]
       }
