@@ -1,4 +1,4 @@
-import { contextBridge } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
 
 import type { PreloadApi } from '../shared/api'
 
@@ -10,6 +10,9 @@ const api: PreloadApi = {
       electron: process.versions.electron,
       node: process.versions.node
     }
+  },
+  system: {
+    health: () => ipcRenderer.invoke('system:health')
   }
 }
 

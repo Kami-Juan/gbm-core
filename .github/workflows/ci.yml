@@ -16,6 +16,20 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: gbm
+          POSTGRES_PASSWORD: gbm
+          POSTGRES_DB: gbm_core
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U gbm -d gbm_core"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
