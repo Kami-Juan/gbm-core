@@ -2,7 +2,7 @@ import type { SessionUser } from '@shared/contracts/auth.contract'
 
 import type { DbClient } from '../db/client'
 import { AppError } from '../platform/errors'
-import type { RequestContext } from '../platform/procedure'
+import { procedure, type RequestContext } from '../platform/procedure'
 import type { SessionStore } from '../platform/session-store'
 import type { Auth } from './auth'
 import { resolveSession } from './auth.helpers'
@@ -62,5 +62,18 @@ export function createAuthGuards({ auth, db, sessionStore }: AuthDependencies) {
     return signedIn
   }
 
-  return { currentSession, requireAuth, requireAuthAllowingPendingPassword }
+  // Starts every Seeded Admin procedure, so neither guard can be left out.
+  const seededAdminProcedure = (channel: string) =>
+    procedure(channel).use(requireAuth).use(requireSeededAdmin)
+
+  return { currentSession, requireAuth, requireAuthAllowingPendingPassword, seededAdminProcedure }
+}
+
+// Runs after `requireAuth`. Users and Roles are never delegated (ADR 0003).
+function requireSeededAdmin(context: AuthContext): AuthContext {
+  if (!context.user.isAdmin) {
+    throw new AppError('forbidden', 'No tienes permiso para esta operación.')
+  }
+
+  return context
 }

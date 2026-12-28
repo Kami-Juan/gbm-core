@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain, safeStorage } from 'electron'
 
 import { createAuth } from '../auth/auth'
-import { connectDatabase } from '../db/client'
+import { connectDatabase, type DbClient } from '../db/client'
 import { assertDatabaseReady } from '../db/readiness'
 import { createProcedures } from '../modules'
 import { loadEnv } from '../platform/env'
@@ -30,13 +30,14 @@ export async function bootstrap(): Promise<void> {
   app.on('will-quit', () => void database.close())
   await assertDatabaseReady(database.db)
 
-  const auth = createAuth(database.db, env.BETTER_AUTH_SECRET, logger)
+  const secret = env.BETTER_AUTH_SECRET
+  const authFor = (db: DbClient) => createAuth(db, secret, logger)
   const sessionStore = createSessionStore({
     filePath: join(app.getPath('userData'), 'auth.session'),
     encryption: safeStorage,
     logger
   })
-  const procedures = createProcedures({ db: database.db, auth, sessionStore })
+  const procedures = createProcedures({ db: database.db, authFor, sessionStore })
   const router = createRouter(procedures, { logger })
   const entryUrl = rendererEntryUrl()
 
