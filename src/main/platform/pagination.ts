@@ -16,7 +16,11 @@ export function searchCondition(columns: PgColumn[], search: string | undefined)
 }
 
 // `column` comes from the module's whitelist; the id settles ties.
-export function buildOrderBy(column: PgColumn, id: PgColumn, direction: 'asc' | 'desc'): SQL[] {
+export function buildOrderBy(
+  column: PgColumn | SQL,
+  id: PgColumn,
+  direction: 'asc' | 'desc'
+): SQL[] {
   const order = direction === 'asc' ? asc : desc
 
   return [order(column), order(id)]

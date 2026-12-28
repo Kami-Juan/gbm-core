@@ -1,4 +1,12 @@
 import type { ChangePasswordInput, SessionUser, SignInInput } from './contracts/auth.contract'
+import type {
+  ClientDetail,
+  ClientIdInput,
+  ClientSummary,
+  CreateClientInput,
+  ListClientsInput,
+  UpdateClientInput
+} from './contracts/clients.contract'
 import type { Envelope, Paginated } from './contracts/common.contract'
 import type {
   CreateRoleInput,
@@ -51,6 +59,13 @@ export type PreloadApi = {
     create: (input: CreateRoleInput) => Promise<Envelope<RoleDetail>>
     update: (input: UpdateRoleInput) => Promise<Envelope<RoleDetail>>
     delete: (input: RoleIdInput) => Promise<Envelope<void>>
+  }
+  clients: {
+    list: (input: ListClientsInput) => Promise<Envelope<Paginated<ClientSummary>>>
+    get: (input: ClientIdInput) => Promise<Envelope<ClientDetail>>
+    create: (input: CreateClientInput) => Promise<Envelope<ClientDetail>>
+    update: (input: UpdateClientInput) => Promise<Envelope<ClientDetail>>
+    delete: (input: ClientIdInput) => Promise<Envelope<void>>
   }
   system: {
     health: () => Promise<Envelope<SystemHealth>>

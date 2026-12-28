@@ -12,11 +12,11 @@ import { createRouter, type Router } from '../platform/router'
 import type { SessionStore } from '../platform/session-store'
 import { createProcedures } from '.'
 
-export const logger = pino({ level: 'silent' })
+const logger = pino({ level: 'silent' })
 export const database = createDatabase(inject('testDatabaseUrl'), logger)
 const { db } = database
 
-export const SECRET = 'test-secret-test-secret-test-secret'
+const SECRET = 'test-secret-test-secret-test-secret'
 export const PASSWORD = 'initial-password'
 
 // One signed-in "desktop": its own token, the shared database.

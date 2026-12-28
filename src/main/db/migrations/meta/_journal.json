@@ -15,6 +15,13 @@
       "when": 1796780919298,
       "tag": "0001_auth_rbac",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798494481886,
+      "tag": "0002_clients",
+      "breakpoints": true
     }
   ]
 }

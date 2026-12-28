@@ -1,4 +1,5 @@
 import type { SessionUser } from '@shared/contracts/auth.contract'
+import type { Permission } from '@shared/permissions'
 
 import type { DbClient } from '../db/client'
 import { AppError } from '../platform/errors'
@@ -72,8 +73,23 @@ export function createAuthGuards({ auth, db, sessionStore }: AuthDependencies) {
 // Runs after `requireAuth`. Users and Roles are never delegated (ADR 0003).
 function requireSeededAdmin(context: AuthContext): AuthContext {
   if (!context.user.isAdmin) {
-    throw new AppError('forbidden', 'No tienes permiso para esta operación.')
+    throw forbidden()
   }
 
   return context
+}
+
+// Runs after `requireAuth`. A system Role passes: its Permissions are the whole catalog.
+export function requirePermission(permission: Permission) {
+  return (context: AuthContext): AuthContext => {
+    if (!context.user.permissions.includes(permission)) {
+      throw forbidden()
+    }
+
+    return context
+  }
+}
+
+function forbidden(): AppError {
+  return new AppError('forbidden', 'No tienes permiso para esta operación.')
 }

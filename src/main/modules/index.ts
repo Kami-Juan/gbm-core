@@ -2,6 +2,9 @@ import type { AuthFactory } from '../auth/auth'
 import type { AuthDependencies } from '../auth/auth.guard'
 import { authProcedures } from '../auth/auth.procedures'
 import type { Procedure } from '../platform/procedure'
+import { clientsProcedures } from './clients/clients.procedures'
+import { createClientsRepository } from './clients/clients.repository'
+import { createClientsService } from './clients/clients.service'
 import { rolesProcedures } from './roles/roles.procedures'
 import { createRolesRepository } from './roles/roles.repository'
 import { createRolesService } from './roles/roles.service'
@@ -20,11 +23,13 @@ export function createProcedures({
   const usersService = createUsersService({ db, authFor, users: createUsersRepository(db) })
 
   const rolesService = createRolesService({ db, roles: createRolesRepository(db) })
+  const clientsService = createClientsService({ db, clients: createClientsRepository(db) })
 
   return [
     ...systemProcedures(db),
     ...authProcedures(dependencies, authFor),
     ...usersProcedures(dependencies, usersService),
-    ...rolesProcedures(dependencies, rolesService)
+    ...rolesProcedures(dependencies, rolesService),
+    ...clientsProcedures(dependencies, clientsService)
   ]
 }
