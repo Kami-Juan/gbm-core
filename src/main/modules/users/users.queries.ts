@@ -93,3 +93,14 @@ export async function findRole(db: DbClient, id: string) {
 
   return found
 }
+
+// Held until the transaction ends, so the Role cannot be deleted while being assigned.
+export async function holdRole(tx: DbClient, id: string) {
+  const [found] = await tx
+    .select({ isSystem: role.isSystem })
+    .from(role)
+    .where(eq(role.id, id))
+    .for('key share')
+
+  return found
+}
