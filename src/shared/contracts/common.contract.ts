@@ -19,6 +19,15 @@ export type Envelope<T> = Ok<T> | Err
 
 export const idSchema = z.string().min(1)
 
+// Blank means none.
+export const optionalText = (max: number, message: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, message)
+    .nullable()
+    .transform((value) => value || null)
+
 // For an update of optional fields: at least one has to be given.
 export function hasChanges({ id: _id, ...changes }: { id: string; [field: string]: unknown }) {
   return Object.values(changes).some((value) => value !== undefined)

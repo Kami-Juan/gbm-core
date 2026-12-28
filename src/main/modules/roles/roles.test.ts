@@ -1,9 +1,19 @@
-import { eq, sql } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { user } from '../../db/schema'
 import type { Router } from '../../platform/router'
-import { database, PASSWORD, seedDatabase, seededRoleId, signIn, startApp } from '../test-app'
+import {
+  database,
+  invalidField,
+  PASSWORD,
+  seedDatabase,
+  seededRoleId,
+  signIn,
+  skipPasswordChange,
+  startApp,
+  succeedOn,
+  timestamp
+} from '../test-app'
 
 const { db } = database
 
@@ -21,15 +31,8 @@ beforeEach(async () => {
 
 afterAll(() => database.close())
 
-async function succeed<T = { id: string }>(channel: string, input?: unknown): Promise<T> {
-  const result = await admin.dispatch(channel, input)
-
-  if (!result.ok) {
-    throw new Error(`${channel} failed: ${JSON.stringify(result.error)}`)
-  }
-
-  return result.data as T
-}
+const succeed = <T = { id: string }>(channel: string, input?: unknown) =>
+  succeedOn<T>(admin, channel, input)
 
 const newRole = (changes: Record<string, unknown> = {}) => ({
   name: 'Architect',
@@ -49,19 +52,12 @@ async function createUser(roleId: string, username = 'maria'): Promise<string> {
     password: PASSWORD,
     roleId
   })
-  await db.update(user).set({ mustChangePassword: false }).where(eq(user.id, id))
+  await skipPasswordChange(id)
 
   return id
 }
 
-const timestamp = expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/)
-
 const conflict = (reason: string) => ({ ok: false, error: { code: 'conflict', reason } })
-
-const invalidField = (field: string) => ({
-  ok: false,
-  error: { code: 'validation_error', details: { fields: { [field]: expect.any(Array) } } }
-})
 
 describe('roles:create', () => {
   it('creates a Role with some Permissions, listed in catalog order', async () => {

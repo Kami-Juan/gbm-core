@@ -4,7 +4,17 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { role, session, user } from '../../db/schema'
 import { createId } from '../../platform/ids'
 import type { Router } from '../../platform/router'
-import { database, PASSWORD, seedDatabase, seededRoleId, signIn, startApp } from '../test-app'
+import {
+  database,
+  invalidField,
+  PASSWORD,
+  seedDatabase,
+  seededRoleId,
+  signIn,
+  skipPasswordChange,
+  startApp,
+  timestamp
+} from '../test-app'
 
 const { db } = database
 
@@ -44,7 +54,6 @@ describe('users:create', () => {
   it('creates a User who can sign in and must change the password', async () => {
     const result = await admin.dispatch('users:create', newUser({ username: 'Maria' }))
 
-    const timestamp = expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/)
     expect(result).toStrictEqual({
       ok: true,
       data: {
@@ -75,11 +84,6 @@ describe('users:create', () => {
 })
 
 const conflict = (reason: string) => ({ ok: false, error: { code: 'conflict', reason } })
-
-const invalidField = (field: string) => ({
-  ok: false,
-  error: { code: 'validation_error', details: { fields: { [field]: expect.any(Array) } } }
-})
 
 describe('users:create refusals', () => {
   it('refuses a username in use, whatever its case', async () => {
@@ -411,7 +415,7 @@ describe('users:reset-password', () => {
 
   it('sets the password, signs the User out and forces a change', async () => {
     const id = await createUser()
-    await db.update(user).set({ mustChangePassword: false }).where(eq(user.id, id))
+    await skipPasswordChange(id)
     const theirs = await signedIn('maria')
 
     await expect(
@@ -573,7 +577,7 @@ describe('guards', () => {
       error: { code: 'forbidden', reason: 'password_change_required' }
     })
 
-    await db.update(user).set({ mustChangePassword: false }).where(eq(user.id, id))
+    await skipPasswordChange(id)
     await expect(stranger.dispatch(channel, input(id))).resolves.toMatchObject({
       ok: false,
       error: { code: 'forbidden' }

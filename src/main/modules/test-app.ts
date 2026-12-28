@@ -1,11 +1,11 @@
 // Test support: the real procedures behind the router, against gbm_core_test.
 import { eq } from 'drizzle-orm'
 import { pino } from 'pino'
-import { inject } from 'vitest'
+import { expect, inject } from 'vitest'
 
 import { createAuth } from '../auth/auth'
 import { createDatabase, type DbClient } from '../db/client'
-import { role } from '../db/schema'
+import { role, user } from '../db/schema'
 import { runSeed } from '../db/seed/run-seed'
 import { truncateAll } from '../db/truncate-all'
 import { createRouter, type Router } from '../platform/router'
@@ -61,3 +61,25 @@ export async function seededRoleId(name: string): Promise<string> {
 
   return found.id
 }
+
+// The result of a call the test needs to succeed.
+export async function succeedOn<T>(app: Router, channel: string, input?: unknown): Promise<T> {
+  const result = await app.dispatch(channel, input)
+
+  if (!result.ok) {
+    throw new Error(`${channel} failed: ${JSON.stringify(result.error)}`)
+  }
+
+  return result.data as T
+}
+
+export async function skipPasswordChange(userId: string): Promise<void> {
+  await db.update(user).set({ mustChangePassword: false }).where(eq(user.id, userId))
+}
+
+export const timestamp = expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/)
+
+export const invalidField = (field: string) => ({
+  ok: false,
+  error: { code: 'validation_error', details: { fields: { [field]: expect.any(Array) } } }
+})

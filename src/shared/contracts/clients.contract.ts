@@ -1,21 +1,18 @@
 import { z } from 'zod'
 
-import { hasChanges, idSchema, listQueryShape, NO_CHANGES_MESSAGE } from './common.contract'
+import {
+  hasChanges,
+  idSchema,
+  listQueryShape,
+  NO_CHANGES_MESSAGE,
+  optionalText
+} from './common.contract'
 
 const nameSchema = z
   .string()
   .trim()
   .min(1, 'Escribe el nombre del cliente.')
   .max(120, 'El nombre admite como máximo 120 caracteres.')
-
-// Blank means none.
-const optionalText = (max: number, message: string) =>
-  z
-    .string()
-    .trim()
-    .max(max, message)
-    .nullable()
-    .transform((value) => value || null)
 
 const contactEmailSchema = z
   .string()

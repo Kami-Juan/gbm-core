@@ -1,11 +1,18 @@
-import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { user } from '../../db/schema'
 import type { Router } from '../../platform/router'
-import { database, PASSWORD, seedDatabase, seededRoleId, signIn, startApp } from '../test-app'
-
-const { db } = database
+import {
+  database,
+  invalidField,
+  PASSWORD,
+  seedDatabase,
+  seededRoleId,
+  signIn,
+  skipPasswordChange,
+  startApp,
+  succeedOn,
+  timestamp
+} from '../test-app'
 
 let admin: Router
 
@@ -17,15 +24,8 @@ beforeEach(async () => {
 
 afterAll(() => database.close())
 
-async function succeed<T = { id: string }>(channel: string, input?: unknown): Promise<T> {
-  const result = await admin.dispatch(channel, input)
-
-  if (!result.ok) {
-    throw new Error(`${channel} failed: ${JSON.stringify(result.error)}`)
-  }
-
-  return result.data as T
-}
+const succeed = <T = { id: string }>(channel: string, input?: unknown) =>
+  succeedOn<T>(admin, channel, input)
 
 const newClient = (changes: Record<string, unknown> = {}) => ({
   name: 'Constructora Norte',
@@ -35,8 +35,6 @@ const newClient = (changes: Record<string, unknown> = {}) => ({
   notes: 'Prefiere llamadas por la tarde.',
   ...changes
 })
-
-const timestamp = expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/)
 
 describe('clients:create', () => {
   it('creates a Client that clients:get returns', async () => {
@@ -65,7 +63,7 @@ async function appWithRole(roleId: string): Promise<Router> {
     password: PASSWORD,
     roleId
   })
-  await db.update(user).set({ mustChangePassword: false }).where(eq(user.id, id))
+  await skipPasswordChange(id)
 
   const app = startApp()
   await signIn(app, 'maria')
@@ -120,11 +118,6 @@ describe('client Permissions', () => {
       })
     }
   })
-})
-
-const invalidField = (field: string) => ({
-  ok: false,
-  error: { code: 'validation_error', details: { fields: { [field]: expect.any(Array) } } }
 })
 
 const duplicateName = { ok: false, error: { code: 'conflict', reason: 'duplicate_client_name' } }
