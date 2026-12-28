@@ -13,7 +13,7 @@ import { RESERVED_USERNAMES } from '@shared/username'
 import type { AuthFactory } from '../../auth/auth'
 import { authHeaders, isSeededAdmin, lockUserForRevocation } from '../../auth/auth.helpers'
 import type { DbClient } from '../../db/client'
-import { AppError } from '../../platform/errors'
+import { AppError, invalidField } from '../../platform/errors'
 import { withTransaction } from '../../platform/transaction'
 import { findRole, findUserDetail, listUsers, shareLockRole } from './users.queries'
 import type { UsersRepository } from './users.repository'
@@ -60,11 +60,7 @@ export function createUsersService({ db, authFor, users }: UsersDependencies) {
     const found = await shareLockRole(tx, roleId)
 
     if (!found || found.isSystem) {
-      const message = 'Elige un rol válido.'
-
-      throw new AppError('validation_error', message, {
-        details: { fields: { roleId: [message] } }
-      })
+      throw invalidField('roleId', 'Elige un rol válido.')
     }
   }
 

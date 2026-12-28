@@ -1,16 +1,17 @@
-// Read-only: Clients that are not archived.
+// Read-only: Clients that are not archived, and whether Projects (owned by the projects
+// module) still depend on one.
 import type {
   ClientDetail,
   ClientSummary,
   ListClientsQuery
 } from '@shared/contracts/clients.contract'
 import type { Paginated } from '@shared/contracts/common.contract'
-import { and, count, eq, isNull, sql } from 'drizzle-orm'
+import { and, count, eq, isNull } from 'drizzle-orm'
 import type { SelectResultFields } from 'drizzle-orm/query-builders/select.types'
 
 import type { DbClient } from '../../db/client'
-import { client } from '../../db/schema'
-import { buildOrderBy, paginate, searchCondition } from '../../platform/pagination'
+import { client, project } from '../../db/schema'
+import { alphabetical, buildOrderBy, paginate, searchCondition } from '../../platform/pagination'
 
 const active = isNull(client.deletedAt)
 
@@ -30,6 +31,17 @@ function toSummary({ createdAt, updatedAt, ...row }: SummaryRow): ClientSummary 
   return { ...row, createdAt: createdAt.toISOString(), updatedAt: updatedAt.toISOString() }
 }
 
+// Whatever its Project Status: only archiving a Project releases its Client.
+export async function hasUnarchivedProjects(db: DbClient, clientId: string): Promise<boolean> {
+  const found = await db
+    .select({ id: project.id })
+    .from(project)
+    .where(and(eq(project.clientId, clientId), isNull(project.deletedAt)))
+    .limit(1)
+
+  return found.length > 0
+}
+
 export async function findClientDetail(db: DbClient, id: string): Promise<ClientDetail | null> {
   const [row] = await db
     .select({ ...summaryColumns, notes: client.notes })
@@ -44,10 +56,6 @@ export async function findClientDetail(db: DbClient, id: string): Promise<Client
 
   return { ...toSummary(summary), notes }
 }
-
-// The server's own collation is bytewise: it would put "alfa" after "Zeta".
-const alphabetical = (column: typeof client.name | typeof client.contactName) =>
-  sql`${column} collate "und-x-icu"`
 
 const SORT_COLUMNS = {
   name: alphabetical(client.name),

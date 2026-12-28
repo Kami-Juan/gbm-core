@@ -9,6 +9,14 @@ import type {
 } from './contracts/clients.contract'
 import type { Envelope, Paginated } from './contracts/common.contract'
 import type {
+  CreateProjectInput,
+  ListProjectsInput,
+  ProjectDetail,
+  ProjectIdInput,
+  ProjectSummary,
+  UpdateProjectInput
+} from './contracts/projects.contract'
+import type {
   CreateRoleInput,
   ListRolesInput,
   RoleDetail,
@@ -66,6 +74,13 @@ export type PreloadApi = {
     create: (input: CreateClientInput) => Promise<Envelope<ClientDetail>>
     update: (input: UpdateClientInput) => Promise<Envelope<ClientDetail>>
     delete: (input: ClientIdInput) => Promise<Envelope<void>>
+  }
+  projects: {
+    list: (input: ListProjectsInput) => Promise<Envelope<Paginated<ProjectSummary>>>
+    get: (input: ProjectIdInput) => Promise<Envelope<ProjectDetail>>
+    create: (input: CreateProjectInput) => Promise<Envelope<ProjectDetail>>
+    update: (input: UpdateProjectInput) => Promise<Envelope<ProjectDetail>>
+    delete: (input: ProjectIdInput) => Promise<Envelope<void>>
   }
   system: {
     health: () => Promise<Envelope<SystemHealth>>
