@@ -37,7 +37,9 @@ function registeredChannels(): string[] {
     logger
   })
 
-  return createProcedures({ db, auth, sessionStore }).map((entry) => entry.channel)
+  return createProcedures({ db, auth, authFor: () => auth, sessionStore }).map(
+    (entry) => entry.channel
+  )
 }
 
 it('exposes on window.api exactly the registered procedures', async () => {

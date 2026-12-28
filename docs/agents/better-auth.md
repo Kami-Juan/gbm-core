@@ -13,6 +13,7 @@ What `auth.api.*` does beyond what its name says, read from the source of the pi
 | `setUserPassword`    | Changes the password only: existing sessions stay valid, `mustChangePassword` is untouched, and an admin may target themselves.    |
 | `banUser`            | Deletes the target's sessions itself. Rejects banning yourself.                                                                    |
 | `revokeUserSessions` | Succeeds whether or not the user exists or has sessions.                                                                           |
+| `adminUpdateUser`    | The username plugin validates a new username against the **caller's** id, so resending the target's own username fails as taken.   |
 
 Errors better-auth only logs reach pino through `src/main/auth/auth.logger.ts`.
 

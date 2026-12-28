@@ -17,6 +17,15 @@ const api: PreloadApi = {
     signOut: () => ipcRenderer.invoke('auth:sign-out'),
     changePassword: (input) => ipcRenderer.invoke('auth:change-password', input)
   },
+  users: {
+    list: (input) => ipcRenderer.invoke('users:list', input),
+    get: (input) => ipcRenderer.invoke('users:get', input),
+    create: (input) => ipcRenderer.invoke('users:create', input),
+    update: (input) => ipcRenderer.invoke('users:update', input),
+    deactivate: (input) => ipcRenderer.invoke('users:deactivate', input),
+    reactivate: (input) => ipcRenderer.invoke('users:reactivate', input),
+    resetPassword: (input) => ipcRenderer.invoke('users:reset-password', input)
+  },
   system: {
     health: () => ipcRenderer.invoke('system:health')
   }

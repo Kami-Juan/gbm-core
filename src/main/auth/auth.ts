@@ -13,6 +13,9 @@ const DAY_IN_SECONDS = 60 * 60 * 24
 
 export type Auth = ReturnType<typeof createAuth>
 
+// Binds better-auth to a transaction, so its writes commit or roll back with ours.
+export type AuthFactory = (db: DbClient) => Auth
+
 // Runs in-process and is only called through `auth.api` (ADR 0002).
 export function createAuth(db: DbClient, secret: string, logger: Logger) {
   return betterAuth({

@@ -64,3 +64,12 @@ export function createAuthGuards({ auth, db, sessionStore }: AuthDependencies) {
 
   return { currentSession, requireAuth, requireAuthAllowingPendingPassword }
 }
+
+// Runs after `requireAuth`. Users and Roles are never delegated (ADR 0003).
+export function requireSeededAdmin(context: AuthContext): AuthContext {
+  if (!context.user.isAdmin) {
+    throw new AppError('forbidden', 'No tienes permiso para esta operación.')
+  }
+
+  return context
+}

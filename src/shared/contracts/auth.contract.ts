@@ -7,13 +7,16 @@ export const signInInput = z.strictObject({ username: z.string(), password: z.st
 
 export type SignInInput = z.infer<typeof signInInput>
 
+// Any password a User is given or chooses.
+export const passwordSchema = z
+  .string()
+  .min(8, 'La contraseña debe tener al menos 8 caracteres.')
+  .max(128, 'La contraseña admite como máximo 128 caracteres.')
+
 export const changePasswordInput = z
   .strictObject({
     currentPassword: z.string(),
-    newPassword: z
-      .string()
-      .min(8, 'La contraseña debe tener al menos 8 caracteres.')
-      .max(128, 'La contraseña admite como máximo 128 caracteres.')
+    newPassword: passwordSchema
   })
   .refine((input) => input.newPassword !== input.currentPassword, {
     path: ['newPassword'],

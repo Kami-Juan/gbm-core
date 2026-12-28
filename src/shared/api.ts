@@ -1,6 +1,15 @@
 import type { ChangePasswordInput, SessionUser, SignInInput } from './contracts/auth.contract'
-import type { Envelope } from './contracts/common.contract'
+import type { Envelope, Paginated } from './contracts/common.contract'
 import type { SystemHealth } from './contracts/system.contract'
+import type {
+  CreateUserInput,
+  ListUsersInput,
+  ResetPasswordInput,
+  UpdateUserInput,
+  UserDetail,
+  UserIdInput,
+  UserSummary
+} from './contracts/users.contract'
 
 type AppRuntime = {
   platform: string
@@ -18,6 +27,15 @@ export type PreloadApi = {
     getSession: () => Promise<Envelope<SessionUser | null>>
     signOut: () => Promise<Envelope<void>>
     changePassword: (input: ChangePasswordInput) => Promise<Envelope<void>>
+  }
+  users: {
+    list: (input: ListUsersInput) => Promise<Envelope<Paginated<UserSummary>>>
+    get: (input: UserIdInput) => Promise<Envelope<UserDetail>>
+    create: (input: CreateUserInput) => Promise<Envelope<UserDetail>>
+    update: (input: UpdateUserInput) => Promise<Envelope<UserDetail>>
+    deactivate: (input: UserIdInput) => Promise<Envelope<void>>
+    reactivate: (input: UserIdInput) => Promise<Envelope<void>>
+    resetPassword: (input: ResetPasswordInput) => Promise<Envelope<void>>
   }
   system: {
     health: () => Promise<Envelope<SystemHealth>>
