@@ -11,7 +11,7 @@ import type { Paginated } from '@shared/contracts/common.contract'
 import type { DbClient } from '../../db/client'
 import { AppError } from '../../platform/errors'
 import { withTransaction } from '../../platform/transaction'
-import { findClientDetail, listClients } from './clients.queries'
+import { findClientDetail, hasUnarchivedProjects, listClients } from './clients.queries'
 import type { ClientsRepository } from './clients.repository'
 
 export type ClientsService = ReturnType<typeof createClientsService>
@@ -73,7 +73,17 @@ export function createClientsService({
     // Deleting a Client means archiving it.
     delete(id: string): Promise<void> {
       return withTransaction(db, async (tx) => {
+        // The row lock keeps new Projects out until the transaction ends.
         await lockExisting(id, tx)
+
+        if (await hasUnarchivedProjects(tx, id)) {
+          throw new AppError(
+            'conflict',
+            'El cliente tiene proyectos. Archívalos antes de archivar el cliente.',
+            { reason: 'client_has_projects' }
+          )
+        }
+
         await clients.archive(id, tx)
       })
     },

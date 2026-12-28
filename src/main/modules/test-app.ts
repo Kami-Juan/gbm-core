@@ -77,6 +77,33 @@ export async function skipPasswordChange(userId: string): Promise<void> {
   await db.update(user).set({ mustChangePassword: false }).where(eq(user.id, userId))
 }
 
+// A signed-in User, past the mandatory password change, holding the Role the admin gives.
+export async function appWithRole(admin: Router, roleId: string): Promise<Router> {
+  const { id } = await succeedOn<{ id: string }>(admin, 'users:create', {
+    username: 'maria',
+    name: 'Maria Lopez',
+    password: PASSWORD,
+    roleId
+  })
+  await skipPasswordChange(id)
+
+  const app = startApp()
+  await signIn(app, 'maria')
+
+  return app
+}
+
+export async function appWithPermissions(admin: Router, permissions: string[]): Promise<Router> {
+  const { id } = await succeedOn<{ id: string }>(admin, 'roles:create', {
+    name: 'Tester',
+    permissions
+  })
+
+  return appWithRole(admin, id)
+}
+
+export const forbidden = { ok: false, error: { code: 'forbidden', message: expect.any(String) } }
+
 export const timestamp = expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/)
 
 export const invalidField = (field: string) => ({

@@ -2,13 +2,14 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 
 import type { Router } from '../../platform/router'
 import {
+  appWithPermissions,
+  appWithRole,
   database,
+  forbidden,
   invalidField,
-  PASSWORD,
   seedDatabase,
   seededRoleId,
   signIn,
-  skipPasswordChange,
   startApp,
   succeedOn,
   timestamp
@@ -49,30 +50,6 @@ describe('clients:create', () => {
   })
 })
 
-// A signed-in User past the mandatory password change.
-async function appWith(permissions: string[]): Promise<Router> {
-  const { id } = await succeed('roles:create', { name: 'Tester', permissions })
-
-  return appWithRole(id)
-}
-
-async function appWithRole(roleId: string): Promise<Router> {
-  const { id } = await succeed('users:create', {
-    username: 'maria',
-    name: 'Maria Lopez',
-    password: PASSWORD,
-    roleId
-  })
-  await skipPasswordChange(id)
-
-  const app = startApp()
-  await signIn(app, 'maria')
-
-  return app
-}
-
-const forbidden = { ok: false, error: { code: 'forbidden', message: expect.any(String) } }
-
 describe('client Permissions', () => {
   const attempts = (id: string) =>
     [
@@ -87,7 +64,7 @@ describe('client Permissions', () => {
     '%s allows only its own calls',
     async (granted) => {
       const { id } = await succeed('clients:create', newClient())
-      const app = await appWith([granted])
+      const app = await appWithPermissions(admin, [granted])
 
       for (const [permission, channel, input] of attempts(id)) {
         await expect(app.dispatch(channel, input), channel).resolves.toMatchObject(
@@ -99,7 +76,7 @@ describe('client Permissions', () => {
 
   it('lets the seeded User Role read but not write', async () => {
     const { id } = await succeed('clients:create', newClient())
-    const app = await appWithRole(await seededRoleId('User'))
+    const app = await appWithRole(admin, await seededRoleId('User'))
 
     for (const [permission, channel, input] of attempts(id)) {
       await expect(app.dispatch(channel, input), channel).resolves.toMatchObject(
