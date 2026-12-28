@@ -32,6 +32,11 @@ export class AppError extends Error {
   }
 }
 
+// A rule about one input field, shaped like the ones the input schema reports.
+export function invalidField(field: string, message: string): AppError {
+  return new AppError('validation_error', message, { details: { fields: { [field]: [message] } } })
+}
+
 export function toErrorEnvelope(error: AppError, requestId: string): Err {
   const { code, message, reason, details } = error
 

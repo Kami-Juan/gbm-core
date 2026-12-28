@@ -6,7 +6,7 @@ import {
 } from '@shared/contracts/auth.contract'
 import { APIError } from 'better-auth/api'
 
-import { AppError } from '../platform/errors'
+import { AppError, invalidField } from '../platform/errors'
 import { type Procedure, procedure } from '../platform/procedure'
 import { withTransaction } from '../platform/transaction'
 import type { Auth, AuthFactory } from './auth'
@@ -97,11 +97,7 @@ async function createSessionToken(auth: Auth, input: SignInInput): Promise<strin
 
 function rejectWrongCurrentPassword(error: unknown): never {
   if (error instanceof APIError && error.body?.code === 'INVALID_PASSWORD') {
-    const message = 'La contraseña actual no es correcta.'
-
-    throw new AppError('validation_error', message, {
-      details: { fields: { currentPassword: [message] } }
-    })
+    throw invalidField('currentPassword', 'La contraseña actual no es correcta.')
   }
 
   throw error

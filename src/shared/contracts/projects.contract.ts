@@ -24,12 +24,20 @@ const addressSchema = z
   .min(1, 'Escribe la dirección del proyecto.')
   .max(240, 'La dirección admite como máximo 240 caracteres.')
 
+const INVALID_DATE_MESSAGE = 'Escribe una fecha válida (AAAA-MM-DD).'
+
 // Blank means none.
 const dateSchema = z
   .string()
   .trim()
   .transform((value) => value || null)
-  .pipe(z.iso.date('Escribe una fecha válida (AAAA-MM-DD).').nullable())
+  .pipe(
+    z.iso
+      .date(INVALID_DATE_MESSAGE)
+      // PostgreSQL has no year zero.
+      .refine((value) => !value.startsWith('0000'), INVALID_DATE_MESSAGE)
+      .nullable()
+  )
   .or(z.null())
 
 const optionalShape = {

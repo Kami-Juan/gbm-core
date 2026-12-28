@@ -10,7 +10,7 @@ import type {
 } from '@shared/contracts/projects.contract'
 
 import type { DbClient } from '../../db/client'
-import { AppError } from '../../platform/errors'
+import { AppError, invalidField } from '../../platform/errors'
 import { withTransaction } from '../../platform/transaction'
 import { findProjectDetail, listProjects, shareLockClient } from './projects.queries'
 import type { ProjectsRepository } from './projects.repository'
@@ -51,7 +51,7 @@ export function createProjectsService({
     return found
   }
 
-  async function assertOpenClient(clientId: string, tx: DbClient): Promise<void> {
+  async function assertUnarchivedClient(clientId: string, tx: DbClient): Promise<void> {
     if (!(await shareLockClient(tx, clientId))) {
       throw invalidField('clientId', 'Elige un cliente válido.')
     }
@@ -84,7 +84,7 @@ export function createProjectsService({
 
     create(input: NewProject, createdBy: string): Promise<ProjectDetail> {
       return withTransaction(db, async (tx) => {
-        await assertOpenClient(input.clientId, tx)
+        await assertUnarchivedClient(input.clientId, tx)
         assertDatesInOrder(input)
 
         return get(await projects.insert({ ...input, createdBy }, tx), tx)
@@ -102,7 +102,7 @@ export function createProjectsService({
         }
 
         if (changes.clientId !== undefined) {
-          await assertOpenClient(changes.clientId, tx)
+          await assertUnarchivedClient(changes.clientId, tx)
         }
 
         assertDatesInOrder({
@@ -147,8 +147,4 @@ function assertDatesInOrder({
   if (startDate && endDate && endDate < startDate) {
     throw invalidField('endDate', 'La fecha de fin no puede ser anterior a la de inicio.')
   }
-}
-
-function invalidField(field: string, message: string): AppError {
-  return new AppError('validation_error', message, { details: { fields: { [field]: [message] } } })
 }

@@ -565,7 +565,7 @@ type Paginated<T> = {
 
 - `sortBy` siempre whitelist; nunca se interpola input en SQL.
 - Tiebreaker por `id` en la misma dirección.
-- El collation del contenedor ordena por bytes; `clients` ordena sus textos con `und-x-icu` (ignora mayúsculas y acentos al ordenar).
+- El collation del contenedor ordena por bytes; `clients` y `projects` ordenan sus textos con `und-x-icu` (ignora mayúsculas y acentos al ordenar).
 - `search` usa `ILIKE` con `%`, `_` y `\` escapados.
 - `count` e `items` se ejecutan en paralelo.
 

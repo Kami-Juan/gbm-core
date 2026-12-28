@@ -113,6 +113,8 @@ describe('project fields', () => {
     ['description', 'x'.repeat(2001)],
     ['status', 'on_hold'],
     ['startDate', '2026-02-30'],
+    // PostgreSQL has no year zero.
+    ['startDate', '0000-01-01'],
     ['endDate', '30/09/2026'],
     // Before the start date.
     ['endDate', '2026-01-14'],
@@ -326,7 +328,7 @@ describe('archiving a Client with Projects', () => {
     })
   })
 
-  it('never lets one win a race against a new Project', async () => {
+  it('lets only one of it and a simultaneous new Project succeed', async () => {
     const [created, archived] = await Promise.all([
       admin.dispatch('projects:create', newProject()),
       admin.dispatch('clients:delete', { id: clientId })

@@ -13,7 +13,7 @@ import type { DbClient } from '../../db/client'
 import { client, project, user } from '../../db/schema'
 import { alphabetical, buildOrderBy, paginate, searchCondition } from '../../platform/pagination'
 
-const active = isNull(project.deletedAt)
+const notArchived = isNull(project.deletedAt)
 
 const summaryColumns = {
   id: project.id,
@@ -49,7 +49,7 @@ export async function findProjectDetail(db: DbClient, id: string): Promise<Proje
     .from(project)
     .innerJoin(client, eq(project.clientId, client.id))
     .innerJoin(user, eq(project.createdBy, user.id))
-    .where(and(eq(project.id, id), active))
+    .where(and(eq(project.id, id), notArchived))
 
   if (!row) {
     return null
@@ -80,7 +80,7 @@ export function listProjects(
 ): Promise<Paginated<ProjectSummary>> {
   const { search, sortBy, sortDirection, clientId, status } = query
   const where = and(
-    active,
+    notArchived,
     searchCondition([project.name, project.address, project.description], search),
     clientId === undefined ? undefined : eq(project.clientId, clientId),
     status === undefined ? undefined : eq(project.status, status)
