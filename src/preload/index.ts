@@ -33,6 +33,13 @@ const api: PreloadApi = {
     update: (input) => ipcRenderer.invoke('roles:update', input),
     delete: (input) => ipcRenderer.invoke('roles:delete', input)
   },
+  clients: {
+    list: (input) => ipcRenderer.invoke('clients:list', input),
+    get: (input) => ipcRenderer.invoke('clients:get', input),
+    create: (input) => ipcRenderer.invoke('clients:create', input),
+    update: (input) => ipcRenderer.invoke('clients:update', input),
+    delete: (input) => ipcRenderer.invoke('clients:delete', input)
+  },
   system: {
     health: () => ipcRenderer.invoke('system:health')
   }

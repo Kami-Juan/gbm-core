@@ -1,7 +1,13 @@
 import { z } from 'zod'
 
 import { type Permission, PERMISSIONS } from '../permissions'
-import { hasChanges, idSchema, listQueryShape, NO_CHANGES_MESSAGE } from './common.contract'
+import {
+  hasChanges,
+  idSchema,
+  listQueryShape,
+  NO_CHANGES_MESSAGE,
+  optionalText
+} from './common.contract'
 
 const nameSchema = z
   .string()
@@ -9,13 +15,7 @@ const nameSchema = z
   .min(2, 'El nombre debe tener al menos 2 caracteres.')
   .max(40, 'El nombre admite como máximo 40 caracteres.')
 
-// Blank means none.
-const descriptionSchema = z
-  .string()
-  .trim()
-  .max(200, 'La descripción admite como máximo 200 caracteres.')
-  .nullable()
-  .transform((value) => value || null)
+const descriptionSchema = optionalText(200, 'La descripción admite como máximo 200 caracteres.')
 
 const permissionsSchema = z
   .array(z.enum(PERMISSIONS, 'Ese permiso no existe.'))

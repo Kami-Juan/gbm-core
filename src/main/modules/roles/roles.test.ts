@@ -1,84 +1,38 @@
-import { eq, sql } from 'drizzle-orm'
-import { pino } from 'pino'
-import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest'
+import { sql } from 'drizzle-orm'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { createAuth } from '../../auth/auth'
-import { createDatabase, type DbClient } from '../../db/client'
-import { role, user } from '../../db/schema'
-import { runSeed } from '../../db/seed/run-seed'
-import { truncateAll } from '../../db/truncate-all'
-import { createRouter, type Router } from '../../platform/router'
-import type { SessionStore } from '../../platform/session-store'
-import { createProcedures } from '..'
+import type { Router } from '../../platform/router'
+import {
+  database,
+  invalidField,
+  PASSWORD,
+  seedDatabase,
+  seededRoleId,
+  signIn,
+  skipPasswordChange,
+  startApp,
+  succeedOn,
+  timestamp
+} from '../test-app'
 
-const logger = pino({ level: 'silent' })
-const database = createDatabase(inject('testDatabaseUrl'), logger)
 const { db } = database
-
-const SECRET = 'test-secret-test-secret-test-secret'
-const PASSWORD = 'initial-password'
-
-// One signed-in "desktop": its own token, the shared database.
-function startApp(): Router {
-  let token: string | null = null
-  const sessionStore: SessionStore = {
-    read: async () => token,
-    write: async (next) => {
-      token = next
-    },
-    clear: async () => {
-      token = null
-    }
-  }
-  const authFor = (client: DbClient) => createAuth(client, SECRET, logger)
-
-  return createRouter(createProcedures({ db, authFor, sessionStore }), { logger })
-}
 
 let admin: Router
 let userRoleId: string
 let adminRoleId: string
 
-async function roleId(name: string): Promise<string> {
-  const [found] = await db.select({ id: role.id }).from(role).where(eq(role.name, name))
-
-  if (!found) {
-    throw new Error(`Missing seeded role ${name}`)
-  }
-
-  return found.id
-}
-
 beforeEach(async () => {
-  await truncateAll(db)
-  await runSeed(db, {
-    secret: SECRET,
-    username: 'admin',
-    password: PASSWORD,
-    name: 'Administrador',
-    resetAdminPassword: false,
-    logger
-  })
-  userRoleId = await roleId('User')
-  adminRoleId = await roleId('Admin')
+  await seedDatabase()
+  userRoleId = await seededRoleId('User')
+  adminRoleId = await seededRoleId('Admin')
   admin = startApp()
   await signIn(admin, 'admin')
 })
 
 afterAll(() => database.close())
 
-const signIn = (app: Router, username: string) =>
-  app.dispatch('auth:sign-in', { username, password: PASSWORD })
-
-async function succeed<T = { id: string }>(channel: string, input?: unknown): Promise<T> {
-  const result = await admin.dispatch(channel, input)
-
-  if (!result.ok) {
-    throw new Error(`${channel} failed: ${JSON.stringify(result.error)}`)
-  }
-
-  return result.data as T
-}
+const succeed = <T = { id: string }>(channel: string, input?: unknown) =>
+  succeedOn<T>(admin, channel, input)
 
 const newRole = (changes: Record<string, unknown> = {}) => ({
   name: 'Architect',
@@ -98,19 +52,12 @@ async function createUser(roleId: string, username = 'maria'): Promise<string> {
     password: PASSWORD,
     roleId
   })
-  await db.update(user).set({ mustChangePassword: false }).where(eq(user.id, id))
+  await skipPasswordChange(id)
 
   return id
 }
 
-const timestamp = expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/)
-
 const conflict = (reason: string) => ({ ok: false, error: { code: 'conflict', reason } })
-
-const invalidField = (field: string) => ({
-  ok: false,
-  error: { code: 'validation_error', details: { fields: { [field]: expect.any(Array) } } }
-})
 
 describe('roles:create', () => {
   it('creates a Role with some Permissions, listed in catalog order', async () => {

@@ -197,7 +197,7 @@ class AppError extends Error {
 }
 ```
 
-- `reason` es específico y estable: `duplicate_username`, `username_reserved`, `role_in_use`, `duplicate_role_name`, `role_name_reserved`, `system_role_protected`, `client_has_projects`, `invalid_status_transition`, `seeded_admin_protected`, `password_change_required`, `invalid_credentials`, `unknown_channel`, `untrusted_sender`.
+- `reason` es específico y estable: `duplicate_username`, `username_reserved`, `role_in_use`, `duplicate_role_name`, `duplicate_client_name`, `role_name_reserved`, `system_role_protected`, `client_has_projects`, `invalid_status_transition`, `seeded_admin_protected`, `password_change_required`, `invalid_credentials`, `unknown_channel`, `untrusted_sender`.
 - `message` es texto para el usuario (español).
 - Los errores de Postgres nunca se exponen; se loguean con `requestId`.
 - `validation_error` devuelve `details: { fields: Record<string, string[]> }`.
@@ -565,6 +565,7 @@ type Paginated<T> = {
 
 - `sortBy` siempre whitelist; nunca se interpola input en SQL.
 - Tiebreaker por `id` en la misma dirección.
+- El collation del contenedor ordena por bytes; `clients` ordena sus textos con `und-x-icu` (ignora mayúsculas y acentos al ordenar).
 - `search` usa `ILIKE` con `%`, `_` y `\` escapados.
 - `count` e `items` se ejecutan en paralelo.
 

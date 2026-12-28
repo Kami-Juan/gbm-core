@@ -1,77 +1,36 @@
 import { eq, sql } from 'drizzle-orm'
-import { pino } from 'pino'
-import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { createAuth } from '../../auth/auth'
-import { createDatabase, type DbClient } from '../../db/client'
 import { role, session, user } from '../../db/schema'
-import { runSeed } from '../../db/seed/run-seed'
-import { truncateAll } from '../../db/truncate-all'
 import { createId } from '../../platform/ids'
-import { createRouter, type Router } from '../../platform/router'
-import type { SessionStore } from '../../platform/session-store'
-import { createProcedures } from '..'
+import type { Router } from '../../platform/router'
+import {
+  database,
+  invalidField,
+  PASSWORD,
+  seedDatabase,
+  seededRoleId,
+  signIn,
+  skipPasswordChange,
+  startApp,
+  timestamp
+} from '../test-app'
 
-const logger = pino({ level: 'silent' })
-const database = createDatabase(inject('testDatabaseUrl'), logger)
 const { db } = database
-
-const SECRET = 'test-secret-test-secret-test-secret'
-const PASSWORD = 'initial-password'
-
-// One signed-in "desktop": its own token, the shared database.
-function startApp(): Router {
-  let token: string | null = null
-  const sessionStore: SessionStore = {
-    read: async () => token,
-    write: async (next) => {
-      token = next
-    },
-    clear: async () => {
-      token = null
-    }
-  }
-  const authFor = (client: DbClient) => createAuth(client, SECRET, logger)
-
-  return createRouter(createProcedures({ db, authFor, sessionStore }), {
-    logger
-  })
-}
 
 let admin: Router
 let userRoleId: string
 let adminRoleId: string
 
-async function roleId(name: string): Promise<string> {
-  const [found] = await db.select({ id: role.id }).from(role).where(eq(role.name, name))
-
-  if (!found) {
-    throw new Error(`Missing seeded role ${name}`)
-  }
-
-  return found.id
-}
-
 beforeEach(async () => {
-  await truncateAll(db)
-  await runSeed(db, {
-    secret: SECRET,
-    username: 'admin',
-    password: PASSWORD,
-    name: 'Administrador',
-    resetAdminPassword: false,
-    logger
-  })
-  userRoleId = await roleId('User')
-  adminRoleId = await roleId('Admin')
+  await seedDatabase()
+  userRoleId = await seededRoleId('User')
+  adminRoleId = await seededRoleId('Admin')
   admin = startApp()
   await signIn(admin, 'admin')
 })
 
 afterAll(() => database.close())
-
-const signIn = (app: Router, username: string, password = PASSWORD) =>
-  app.dispatch('auth:sign-in', { username, password })
 
 const newUser = (changes: Record<string, unknown> = {}) => ({
   username: 'maria',
@@ -95,7 +54,6 @@ describe('users:create', () => {
   it('creates a User who can sign in and must change the password', async () => {
     const result = await admin.dispatch('users:create', newUser({ username: 'Maria' }))
 
-    const timestamp = expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/)
     expect(result).toStrictEqual({
       ok: true,
       data: {
@@ -126,11 +84,6 @@ describe('users:create', () => {
 })
 
 const conflict = (reason: string) => ({ ok: false, error: { code: 'conflict', reason } })
-
-const invalidField = (field: string) => ({
-  ok: false,
-  error: { code: 'validation_error', details: { fields: { [field]: expect.any(Array) } } }
-})
 
 describe('users:create refusals', () => {
   it('refuses a username in use, whatever its case', async () => {
@@ -462,7 +415,7 @@ describe('users:reset-password', () => {
 
   it('sets the password, signs the User out and forces a change', async () => {
     const id = await createUser()
-    await db.update(user).set({ mustChangePassword: false }).where(eq(user.id, id))
+    await skipPasswordChange(id)
     const theirs = await signedIn('maria')
 
     await expect(
@@ -624,7 +577,7 @@ describe('guards', () => {
       error: { code: 'forbidden', reason: 'password_change_required' }
     })
 
-    await db.update(user).set({ mustChangePassword: false }).where(eq(user.id, id))
+    await skipPasswordChange(id)
     await expect(stranger.dispatch(channel, input(id))).resolves.toMatchObject({
       ok: false,
       error: { code: 'forbidden' }
