@@ -82,7 +82,8 @@ src/
       pagination.ts              # listQuery, buildOrderBy, paginate
       ids.ts                     # uuidv7
       transaction.ts             # withTransaction
-      logger.ts                  # pino + redacción
+      logger.ts                    # pino
+      redaction.ts                 # qué se puede escribir en logs, consola y diálogos
       sender.ts                  # validación del frame IPC
       session-store.ts           # token cifrado con safeStorage
     auth/
@@ -246,6 +247,7 @@ email = `${username}@gbm.com`
 - `auth.api.signInUsername` devuelve `{ token, user }`.
 - El main guarda el token cifrado con `safeStorage` en `app.getPath('userData')/auth.session`.
 - Si `safeStorage.isAsyncEncryptionAvailable()` resuelve false (API asíncrona; la síncrona está deprecada), el token vive solo en memoria y la sesión no sobrevive al reinicio. Se loguea un warning.
+- En Linux sin llavero la API responde que sí puede cifrar, pero usa una clave fija de Chromium (prefijo `v10`): se trata igual que sin cifrado.
 - Al arrancar: descifrar, llamar `auth.api.getSession({ headers: authHeaders(token) })`, y limpiar si expiró o es inválida.
 - Al cerrar sesión: `auth.api.signOut`, borrar archivo y memoria.
 - El renderer solo recibe `SessionUser`; nunca el token.
@@ -839,7 +841,7 @@ Los tests afirman comportamiento observable. Sin mocks de Drizzle ni repositorio
 
 ### 13.2 Casos
 
-- Migraciones una vez; truncate entre tests.
+- Migraciones una vez; truncate entre tests. La excepción es `acceptance.test.ts`: borra los esquemas para migrar desde cero y sus pasos comparten estado.
 - Flujos: seed admin, login, cambio obligatorio, reset, desactivar/reactivar, CRUD de roles, clientes y proyectos.
 - Guards: admin bypass, permiso faltante, `mustChangePassword`.
 - Validación de claves de permiso, transiciones de estado, paginación y orden (whitelist, tiebreaker).

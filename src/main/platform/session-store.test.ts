@@ -67,4 +67,48 @@ describe('session store', () => {
 
     await expect(readFile(join(directory, 'session'), 'utf8')).resolves.toBe('k2:token-1')
   })
+
+  // Chromium's "v10" on Linux is a key built into every installation: no keyring was found.
+  const fixedKey: SessionEncryption = {
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (value) => Buffer.from(`v10${value}`),
+    decryptStringAsync: async (value) => ({
+      result: value.toString().slice(3),
+      shouldReEncrypt: false
+    })
+  }
+
+  const openWithFixedKey = (platform: NodeJS.Platform) =>
+    createSessionStore({
+      filePath: join(directory, 'session'),
+      encryption: fixedKey,
+      logger,
+      platform
+    })
+
+  it('keeps the token in memory when Linux only offers the built-in key', async () => {
+    const store = openWithFixedKey('linux')
+
+    await store.write('token-1')
+
+    await expect(store.read()).resolves.toBe('token-1')
+    await expect(readFile(join(directory, 'session'))).rejects.toThrow(/ENOENT/)
+    expect(lines.join('')).toContain('will not survive a restart')
+  })
+
+  it('discards a session saved with the built-in key', async () => {
+    await writeFile(join(directory, 'session'), 'v10token-1')
+
+    await expect(openWithFixedKey('linux').read()).resolves.toBeNull()
+    await expect(readFile(join(directory, 'session'))).rejects.toThrow(/ENOENT/)
+  })
+
+  it.each(['darwin', 'win32'] as const)(
+    'saves a "v10" ciphertext on %s, where the key is the system\'s',
+    async (platform) => {
+      await openWithFixedKey(platform).write('token-1')
+
+      await expect(openWithFixedKey(platform).read()).resolves.toBe('token-1')
+    }
+  )
 })

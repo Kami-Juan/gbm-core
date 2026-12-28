@@ -1,23 +1,19 @@
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
-
 import { eq } from 'drizzle-orm'
 import { pino } from 'pino'
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest'
 
 import { createAuth } from '../../auth/auth'
 import { createDatabase } from '../client'
+import { runScript, SEED_PASSWORD as PASSWORD, seedEnv } from '../run-script'
 import { account, role, rolePermission, session, user, usernameHistory } from '../schema'
 import { truncateAll } from '../truncate-all'
 
-const run = promisify(execFile)
 const testDatabaseUrl = inject('testDatabaseUrl')
 const logger = pino({ level: 'silent' })
 const database = createDatabase(testDatabaseUrl, logger)
 const { db } = database
 
 const SECRET = 'test-secret-test-secret-test-secret'
-const PASSWORD = 'initial-password'
 
 type SeedOptions = {
   args?: string[]
@@ -25,27 +21,8 @@ type SeedOptions = {
 }
 
 // Runs the real CLI, the way an operator does.
-async function seed({ args = [], env = {} }: SeedOptions = {}) {
-  try {
-    const { stdout, stderr } = await run('npm', ['run', '--silent', 'db:seed', '--', ...args], {
-      env: {
-        ...process.env,
-        DATABASE_URL: testDatabaseUrl,
-        BETTER_AUTH_SECRET: SECRET,
-        SEED_ADMIN_USERNAME: 'admin',
-        SEED_ADMIN_PASSWORD: PASSWORD,
-        SEED_ADMIN_NAME: 'Administrador',
-        ...env
-      }
-    })
-
-    return { exitCode: 0, output: stdout + stderr }
-  } catch (error) {
-    const failure = error as { code: number; stdout: string; stderr: string }
-
-    return { exitCode: failure.code, output: failure.stdout + failure.stderr }
-  }
-}
+const seed = ({ args, env }: SeedOptions = {}) =>
+  runScript('db:seed', { args, env: seedEnv(testDatabaseUrl, env) })
 
 function signIn(username: string, password: string) {
   return createAuth(db, SECRET, logger).api.signInUsername({ body: { username, password } })
