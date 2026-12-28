@@ -1,4 +1,5 @@
-// Read-only: Users joined to their Role (owned by the roles module).
+// Read-only: Users joined to their Role (owned by the roles module). Writes nothing, but
+// can lock a Role row against deletion.
 import type { Paginated } from '@shared/contracts/common.contract'
 import type { ListUsersQuery, UserDetail, UserSummary } from '@shared/contracts/users.contract'
 import { and, count, eq } from 'drizzle-orm'
@@ -88,19 +89,18 @@ export function listUsers(db: DbClient, query: ListUsersQuery): Promise<Paginate
   )
 }
 
+const selectRole = (db: DbClient, id: string) =>
+  db.select({ isSystem: role.isSystem }).from(role).where(eq(role.id, id))
+
 export async function findRole(db: DbClient, id: string) {
-  const [found] = await db.select({ isSystem: role.isSystem }).from(role).where(eq(role.id, id))
+  const [found] = await selectRole(db, id)
 
   return found
 }
 
-// Held until the transaction ends, so the Role cannot be deleted while being assigned.
-export async function holdRole(tx: DbClient, id: string) {
-  const [found] = await tx
-    .select({ isSystem: role.isSystem })
-    .from(role)
-    .where(eq(role.id, id))
-    .for('key share')
+// Share lock until the transaction ends: the Role cannot be deleted while being assigned.
+export async function shareLockRole(tx: DbClient, id: string) {
+  const [found] = await selectRole(tx, id).for('key share')
 
   return found
 }

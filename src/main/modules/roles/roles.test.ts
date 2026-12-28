@@ -91,7 +91,7 @@ const createRole = async (changes: Record<string, unknown> = {}) =>
   (await succeed('roles:create', newRole(changes))).id
 
 // A User of that Role who is past the mandatory password change.
-async function createMember(roleId: string, username = 'maria'): Promise<string> {
+async function createUser(roleId: string, username = 'maria'): Promise<string> {
   const { id } = await succeed('users:create', {
     username,
     name: 'Maria Lopez',
@@ -296,7 +296,7 @@ describe('roles:update', () => {
 
   it('applies to the assigned User on their next call', async () => {
     const id = await createRole()
-    await createMember(id)
+    await createUser(id)
     const theirs = startApp()
     await signIn(theirs, 'maria')
     await expect(theirs.dispatch('auth:get-session')).resolves.toMatchObject({
@@ -349,10 +349,10 @@ describe('roles:delete', () => {
 
   it('refuses a Role in use, saying by how many Users', async () => {
     const id = await createRole()
-    const member = await createMember(id)
-    await createMember(id, 'bruno')
+    const userId = await createUser(id)
+    await createUser(id, 'bruno')
     // An inactive User still has the Role.
-    await succeed('users:deactivate', { id: member })
+    await succeed('users:deactivate', { id: userId })
 
     await expect(admin.dispatch('roles:delete', { id })).resolves.toMatchObject({
       ok: false,
@@ -368,7 +368,7 @@ describe('roles:delete', () => {
     const id = await createRole()
 
     await duringSlow('insert', 'user', async () => {
-      const creating = createMember(id)
+      const creating = createUser(id)
       await pause()
 
       await expect(admin.dispatch('roles:delete', { id })).resolves.toMatchObject(
@@ -491,7 +491,7 @@ describe('guards', () => {
     ['roles:delete', {}]
   ])('keeps %s to the Seeded Admin', async (channel, input) => {
     const id = await createRole()
-    await createMember(userRoleId)
+    await createUser(userRoleId)
     // These take the id of the Role they act on.
     const payload = ['roles:get', 'roles:update', 'roles:delete'].includes(channel)
       ? { id, ...input }

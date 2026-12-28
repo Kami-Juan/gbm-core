@@ -44,13 +44,12 @@ async function findPermissions(db: DbClient, roles: RoleRow[]) {
 }
 
 async function toDetails(db: DbClient, roles: RoleRow[]): Promise<RoleDetail[]> {
-  const [permissions, users] = await Promise.all([
-    findPermissions(db, roles),
-    countUsers(
-      db,
-      roles.map((row) => row.id)
-    )
-  ])
+  // One at a time: inside a transaction both share a single connection.
+  const permissions = await findPermissions(db, roles)
+  const users = await countUsers(
+    db,
+    roles.map((row) => row.id)
+  )
 
   return roles.map((row) => {
     const granted = permissions.get(row.id) ?? []
