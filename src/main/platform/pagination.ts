@@ -23,7 +23,7 @@ export function buildOrderBy(column: PgColumn, id: PgColumn, direction: 'asc' | 
 }
 
 export async function paginate<T>(
-  { page, pageSize }: Pick<ListQuery, 'page' | 'pageSize'>,
+  { page, pageSize }: Required<Pick<ListQuery<string>, 'page' | 'pageSize'>>,
   count: () => Promise<number>,
   items: (window: { limit: number; offset: number }) => Promise<T[]>
 ): Promise<Paginated<T>> {

@@ -8,15 +8,17 @@ import { createUsersRepository } from './users/users.repository'
 import { createUsersService } from './users/users.service'
 
 // Composition root: build each module in dependency order and list its procedures.
-export function createProcedures(
-  dependencies: AuthDependencies & { authFor: AuthFactory }
-): Procedure[] {
-  const { db, authFor } = dependencies
+export function createProcedures({
+  db,
+  authFor,
+  sessionStore
+}: Omit<AuthDependencies, 'auth'> & { authFor: AuthFactory }): Procedure[] {
+  const dependencies = { auth: authFor(db), db, sessionStore }
   const usersService = createUsersService({ db, authFor, users: createUsersRepository(db) })
 
   return [
     ...systemProcedures(db),
-    ...authProcedures(dependencies),
+    ...authProcedures(dependencies, authFor),
     ...usersProcedures(dependencies, usersService)
   ]
 }

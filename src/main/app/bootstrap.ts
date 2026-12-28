@@ -32,13 +32,12 @@ export async function bootstrap(): Promise<void> {
 
   const secret = env.BETTER_AUTH_SECRET
   const authFor = (db: DbClient) => createAuth(db, secret, logger)
-  const auth = authFor(database.db)
   const sessionStore = createSessionStore({
     filePath: join(app.getPath('userData'), 'auth.session'),
     encryption: safeStorage,
     logger
   })
-  const procedures = createProcedures({ db: database.db, auth, authFor, sessionStore })
+  const procedures = createProcedures({ db: database.db, authFor, sessionStore })
   const router = createRouter(procedures, { logger })
   const entryUrl = rendererEntryUrl()
 

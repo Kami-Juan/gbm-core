@@ -11,7 +11,7 @@ import type {
 import { RESERVED_USERNAMES } from '@shared/username'
 
 import type { AuthFactory } from '../../auth/auth'
-import { authHeaders } from '../../auth/auth.helpers'
+import { authHeaders, isSeededAdmin, lockUserForRevocation } from '../../auth/auth.helpers'
 import type { DbClient } from '../../db/client'
 import { AppError } from '../../platform/errors'
 import { withTransaction } from '../../platform/transaction'
@@ -68,19 +68,21 @@ export function createUsersService({ db, authFor, users }: UsersDependencies) {
     }
   }
 
-  async function account(id: string, tx: DbClient = db) {
-    const found = await users.findAccount(id, tx)
+  async function existingUser(id: string, tx: DbClient = db) {
+    const found = await users.findUser(id, tx)
+    // Every User has a Role (foreign key), so no Role means no User.
+    const assigned = found && (await findRole(tx, found.roleId))
 
-    if (!found) {
+    if (!found || !assigned) {
       throw userNotFound()
     }
 
-    return { ...found, isSeededAdmin: found.authRole === 'admin' }
+    return { ...found, isSeededAdmin: isSeededAdmin(found.authRole, assigned) }
   }
 
   // The Seeded Admin is the only caller, so this also stops it acting on itself.
   async function assertNotSeededAdmin(id: string, tx: DbClient = db): Promise<void> {
-    if ((await account(id, tx)).isSeededAdmin) {
+    if ((await existingUser(id, tx)).isSeededAdmin) {
       throw seededAdminProtected()
     }
   }
@@ -96,7 +98,7 @@ export function createUsersService({ db, authFor, users }: UsersDependencies) {
       const { id, name, username, roleId } = input
 
       return withTransaction(db, async (tx) => {
-        const current = await account(id, tx)
+        const current = await existingUser(id, tx)
         const data: { name?: string; username?: string; roleId?: string } = {}
 
         if (name !== undefined && name !== current.name) {
@@ -135,6 +137,7 @@ export function createUsersService({ db, authFor, users }: UsersDependencies) {
 
     resetPassword({ id, newPassword }: ResetPasswordInput, token: string): Promise<void> {
       return withTransaction(db, async (tx) => {
+        await lockUserForRevocation(tx, id)
         await assertNotSeededAdmin(id, tx)
 
         const { api } = authFor(tx)
@@ -150,16 +153,19 @@ export function createUsersService({ db, authFor, users }: UsersDependencies) {
     },
 
     // Banning deletes the User's sessions too.
-    async deactivate(id: string, token: string): Promise<void> {
-      await assertNotSeededAdmin(id)
-      await authFor(db).api.banUser({
-        headers: authHeaders(token),
-        body: { userId: id, banReason: 'Deactivated by admin' }
+    deactivate(id: string, token: string): Promise<void> {
+      return withTransaction(db, async (tx) => {
+        await lockUserForRevocation(tx, id)
+        await assertNotSeededAdmin(id, tx)
+        await authFor(tx).api.banUser({
+          headers: authHeaders(token),
+          body: { userId: id, banReason: 'Deactivated by admin' }
+        })
       })
     },
 
     async reactivate(id: string, token: string): Promise<void> {
-      await account(id)
+      await existingUser(id)
       await authFor(db).api.unbanUser({ headers: authHeaders(token), body: { userId: id } })
     },
 

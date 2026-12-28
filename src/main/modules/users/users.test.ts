@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { pino } from 'pino'
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest'
 
@@ -33,7 +33,7 @@ function startApp(): Router {
   }
   const authFor = (client: DbClient) => createAuth(client, SECRET, logger)
 
-  return createRouter(createProcedures({ db, auth: authFor(db), authFor, sessionStore }), {
+  return createRouter(createProcedures({ db, authFor, sessionStore }), {
     logger
   })
 }
@@ -514,6 +514,77 @@ describe('users:deactivate and users:reactivate', () => {
     await expect(admin.dispatch('users:get', { id })).resolves.toMatchObject({
       data: { isActive: true }
     })
+  })
+})
+
+// Makes PostgreSQL misbehave on every write of one kind to `session`, while `work` runs.
+async function duringSession(event: 'insert' | 'delete', body: string, work: () => Promise<void>) {
+  await db.execute(
+    sql.raw(`create function session_fault() returns trigger language plpgsql
+      as $$ begin ${body}; return coalesce(new, old); end $$`)
+  )
+  await db.execute(
+    sql.raw(`create trigger session_fault before ${event} on session
+      for each row execute function session_fault()`)
+  )
+
+  try {
+    await work()
+  } finally {
+    await db.execute(sql`drop function session_fault() cascade`)
+  }
+}
+
+describe('a deactivation that cannot finish', () => {
+  it('leaves the User active, with the session still working', async () => {
+    const id = await createUser()
+    const theirs = await signedIn('maria')
+
+    await duringSession('delete', `raise exception 'session delete failed'`, async () => {
+      await expect(admin.dispatch('users:deactivate', { id })).resolves.toMatchObject({
+        ok: false,
+        error: { code: 'internal_error' }
+      })
+    })
+
+    await expect(admin.dispatch('users:get', { id })).resolves.toMatchObject({
+      data: { isActive: true }
+    })
+    await expect(theirs.dispatch('auth:get-session')).resolves.toMatchObject({
+      data: { username: 'maria' }
+    })
+  })
+})
+
+describe('a session of a deactivated User', () => {
+  it('does not work, even if it was never removed', async () => {
+    const id = await createUser()
+    const theirs = await signedIn('maria')
+    await db.update(user).set({ banned: true }).where(eq(user.id, id))
+
+    await expect(theirs.dispatch('auth:get-session')).resolves.toEqual({ ok: true, data: null })
+  })
+})
+
+describe('a sign-in still in flight', () => {
+  it.each([
+    ['users:reset-password', { newPassword: 'a-brand-new-password' }],
+    ['users:deactivate', {}]
+  ])('does not outlive %s', async (channel, input) => {
+    const id = await createUser()
+    const theirs = startApp()
+
+    // The password is already verified when the session takes its time to be written.
+    await duringSession('insert', 'perform pg_sleep(1)', async () => {
+      const signingIn = signIn(theirs, 'maria')
+      await new Promise((resolve) => setTimeout(resolve, 500))
+
+      await expect(admin.dispatch(channel, { id, ...input })).resolves.toMatchObject({ ok: true })
+      await signingIn
+    })
+
+    expect(await db.select().from(session).where(eq(session.userId, id))).toEqual([])
+    await expect(theirs.dispatch('auth:get-session')).resolves.toEqual({ ok: true, data: null })
   })
 })
 

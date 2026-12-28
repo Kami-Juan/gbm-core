@@ -9,7 +9,7 @@ export type UsersRepository = ReturnType<typeof createUsersRepository>
 
 export function createUsersRepository(db: DbClient) {
   return {
-    async findAccount(id: string, tx: DbClient = db) {
+    async findUser(id: string, tx: DbClient = db) {
       const [found] = await tx
         .select({
           username: user.username,

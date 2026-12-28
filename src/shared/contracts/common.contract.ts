@@ -31,9 +31,12 @@ export function listQueryShape<const TSort extends readonly [string, ...string[]
   }
 }
 
-export type ListQuery = {
-  page: number
-  pageSize: number
+export type ListQuery<TSort extends string> = {
+  page?: number
+  pageSize?: number
+  search?: string
+  sortBy?: TSort
+  sortDirection?: 'asc' | 'desc'
 }
 
 export type Paginated<T> = {

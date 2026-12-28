@@ -8,18 +8,23 @@ import { APIError } from 'better-auth/api'
 
 import { AppError } from '../platform/errors'
 import { type Procedure, procedure } from '../platform/procedure'
-import type { Auth } from './auth'
+import { withTransaction } from '../platform/transaction'
+import type { Auth, AuthFactory } from './auth'
 import { type AuthDependencies, createAuthGuards } from './auth.guard'
-import { authHeaders, resolveSession } from './auth.helpers'
+import { authHeaders, lockUserForSignIn, resolveSession } from './auth.helpers'
 
-export function authProcedures(dependencies: AuthDependencies): Procedure[] {
+export function authProcedures(dependencies: AuthDependencies, authFor: AuthFactory): Procedure[] {
   const { auth, db, sessionStore } = dependencies
   const { currentSession, requireAuthAllowingPendingPassword } = createAuthGuards(dependencies)
 
   const signIn = procedure('auth:sign-in')
     .input(signInInput)
     .handler(async ({ input }): Promise<SessionUser> => {
-      const token = await createSessionToken(auth, input)
+      const token = await withTransaction(db, async (tx) => {
+        await lockUserForSignIn(tx, input.username)
+
+        return createSessionToken(authFor(tx), input)
+      })
       const user = await resolveSession(auth, db, token)
 
       if (!user) {

@@ -52,7 +52,7 @@ function startApp({ available = true, log = logger } = {}) {
     .handler(async ({ ctx }) => ctx.user.username)
 
   return createRouter(
-    [...createProcedures({ db, auth, authFor: () => auth, sessionStore }), protectedProbe],
+    [...createProcedures({ db, authFor: () => auth, sessionStore }), protectedProbe],
     {
       logger
     }

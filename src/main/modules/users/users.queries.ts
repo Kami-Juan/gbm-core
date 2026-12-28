@@ -2,6 +2,7 @@
 import type { Paginated } from '@shared/contracts/common.contract'
 import type { ListUsersQuery, UserDetail, UserSummary } from '@shared/contracts/users.contract'
 import { and, count, eq } from 'drizzle-orm'
+import type { SelectResultFields } from 'drizzle-orm/query-builders/select.types'
 
 import type { DbClient } from '../../db/client'
 import { role, user } from '../../db/schema'
@@ -19,16 +20,7 @@ const summaryColumns = {
   createdAt: user.createdAt
 }
 
-type SummaryRow = {
-  id: string
-  username: string
-  name: string
-  roleId: string
-  roleName: string
-  roleIsSystem: boolean
-  banned: boolean
-  createdAt: Date
-}
+type SummaryRow = SelectResultFields<typeof summaryColumns>
 
 function toSummary(row: SummaryRow): UserSummary {
   return {
