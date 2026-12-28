@@ -4,6 +4,18 @@ import { promisify } from 'node:util'
 
 const run = promisify(execFile)
 
+export const SEED_PASSWORD = 'initial-password'
+
+// What `db:seed` needs; `overrides` replaces any of it.
+export const seedEnv = (databaseUrl: string, overrides: Record<string, string> = {}) => ({
+  DATABASE_URL: databaseUrl,
+  BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret',
+  SEED_ADMIN_USERNAME: 'admin',
+  SEED_ADMIN_PASSWORD: SEED_PASSWORD,
+  SEED_ADMIN_NAME: 'Administrador',
+  ...overrides
+})
+
 export async function runScript(
   script: 'db:migrate' | 'db:seed',
   { args = [], env = {} }: { args?: string[]; env?: Record<string, string> }

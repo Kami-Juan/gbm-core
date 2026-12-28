@@ -3,26 +3,12 @@ import { pino } from 'pino'
 import { afterAll, describe, expect, inject, it } from 'vitest'
 
 import { createDatabase } from '../db/client'
-import { createLogger } from './logger'
+import { captureLogger } from './capture-logger'
 import { errorMessage } from './redaction'
 
 const database = createDatabase(inject('testDatabaseUrl'), pino({ level: 'silent' }))
 
 afterAll(() => database.close())
-
-function capture() {
-  let output = ''
-  const logger = createLogger(
-    { LOG_LEVEL: 'trace' },
-    {
-      write: (line) => {
-        output += line
-      }
-    }
-  )
-
-  return { logger, output: () => output }
-}
 
 async function failedQuery(): Promise<unknown> {
   // Like any failed statement: drizzle puts the parameters in the message and the stack.
@@ -33,7 +19,7 @@ async function failedQuery(): Promise<unknown> {
 
 describe('createLogger', () => {
   it('redacts sensitive fields at any depth', () => {
-    const { logger, output } = capture()
+    const { logger, output } = captureLogger()
 
     logger.info({
       password: 'a-password',
@@ -48,7 +34,7 @@ describe('createLogger', () => {
   })
 
   it('scrubs synthetic emails and bearer tokens from free text', () => {
-    const { logger, output } = capture()
+    const { logger, output } = captureLogger()
     const child = logger.child({ note: 'for Maria.Lopez_1@gbm.com' })
 
     child.warn('request with Bearer abc.def-123 from juan@gbm.com')
@@ -61,7 +47,7 @@ describe('createLogger', () => {
     ['under err', (error: unknown) => [{ err: error }, 'procedure failed'] as const],
     ['as the logged object', (error: unknown) => [error, 'procedure failed'] as const]
   ])('never logs the parameters of a failed query, %s', async (_name, args) => {
-    const { logger, output } = capture()
+    const { logger, output } = captureLogger()
     const [first, message] = args(await failedQuery())
 
     logger.error(first, message)
@@ -73,7 +59,7 @@ describe('createLogger', () => {
   })
 
   it('keeps what PostgreSQL said when it repeats no value', async () => {
-    const { logger, output } = capture()
+    const { logger, output } = captureLogger()
     const error = await database.db
       .execute(sql`select * from missing_table where id = ${'super-secret-password'}`)
       .catch((thrown: unknown) => thrown)
@@ -84,8 +70,16 @@ describe('createLogger', () => {
     expect(output()).not.toContain('super-secret-password')
   })
 
+  it('redacts the parameters of a failed query logged under any other name', async () => {
+    const { logger, output } = captureLogger()
+
+    logger.error({ error: await failedQuery() }, 'boom')
+
+    expect(output()).not.toMatch(/super-secret-password|maria@/)
+  })
+
   it('keeps the message and stack of an ordinary error', () => {
-    const { logger, output } = capture()
+    const { logger, output } = captureLogger()
 
     logger.error({ err: new TypeError('cannot read the file') }, 'boom')
 

@@ -4,7 +4,7 @@ La sesión guardada depende del cifrado del sistema operativo, que los tests sus
 
 ## Preparación
 
-Usa una base desechable (nunca la de trabajo) con `npm run db:migrate` y `npm run db:seed`, y arranca la app con `npm run dev`. La sesión se maneja desde la consola de DevTools:
+Usa una base desechable (nunca la de trabajo) con `npm run db:migrate` y `npm run db:seed`, y arranca la app con `npm run dev` (o con `npm run build` y `npx electron .`, que es como se hizo la verificación de Linux registrada abajo). La sesión se maneja desde la consola de DevTools:
 
 ```js
 await window.api.auth.signIn({ username: 'admin', password: '…' })

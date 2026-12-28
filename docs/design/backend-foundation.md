@@ -82,7 +82,8 @@ src/
       pagination.ts              # listQuery, buildOrderBy, paginate
       ids.ts                     # uuidv7
       transaction.ts             # withTransaction
-      logger.ts                  # pino + redacción
+      logger.ts                    # pino
+      redaction.ts                 # qué se puede escribir en logs, consola y diálogos
       sender.ts                  # validación del frame IPC
       session-store.ts           # token cifrado con safeStorage
     auth/
@@ -840,7 +841,7 @@ Los tests afirman comportamiento observable. Sin mocks de Drizzle ni repositorio
 
 ### 13.2 Casos
 
-- Migraciones una vez; truncate entre tests.
+- Migraciones una vez; truncate entre tests. La excepción es `acceptance.test.ts`: borra los esquemas para migrar desde cero y sus pasos comparten estado.
 - Flujos: seed admin, login, cambio obligatorio, reset, desactivar/reactivar, CRUD de roles, clientes y proyectos.
 - Guards: admin bypass, permiso faltante, `mustChangePassword`.
 - Validación de claves de permiso, transiciones de estado, paginación y orden (whitelist, tiebreaker).

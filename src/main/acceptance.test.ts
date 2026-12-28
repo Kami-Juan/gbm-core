@@ -4,10 +4,10 @@ import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest'
 
 import { assertDatabaseReady } from './db/readiness'
-import { runScript } from './db/run-script'
+import { runScript, seedEnv } from './db/run-script'
 import { session } from './db/schema'
 import { database, forbidden, signIn, startApp, succeedOn } from './modules/test-app'
-import { createLogger } from './platform/logger'
+import { captureLogger } from './platform/capture-logger'
 import type { Router } from './platform/router'
 
 const { db } = database
@@ -20,16 +20,9 @@ const PASSWORDS = {
   reset: 'acceptance-reset-password'
 }
 
-let logs = ''
-const logger = createLogger(
-  { LOG_LEVEL: 'trace' },
-  {
-    write: (line) => {
-      logs += line
-    }
-  }
-)
-
+const { logger, output } = captureLogger()
+let commandOutput = ''
+const logs = () => output() + commandOutput
 // Everything the operator or a developer could read, and every token ever issued.
 const tokens = new Set<string>()
 
@@ -42,16 +35,28 @@ async function rememberTokens() {
 async function script(name: 'db:migrate' | 'db:seed', args: string[] = [], password = '') {
   const result = await runScript(name, {
     args,
-    env: {
-      DATABASE_URL: inject('testDatabaseUrl'),
-      BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret',
-      SEED_ADMIN_USERNAME: 'admin',
-      SEED_ADMIN_PASSWORD: password || PASSWORDS.admin,
-      SEED_ADMIN_NAME: 'Administrador'
-    }
+    env: seedEnv(inject('testDatabaseUrl'), { SEED_ADMIN_PASSWORD: password || PASSWORDS.admin })
   })
-  logs += result.output
+  commandOutput += result.output
   expect(result.exitCode, result.output).toBe(0)
+}
+
+// Makes one kind of write fail for real, so that the app has to log a failed query.
+async function whileInsertsFail(table: 'session' | 'user', work: () => Promise<unknown>) {
+  await db.execute(
+    sql.raw(`create function acceptance_fault() returns trigger language plpgsql
+      as $$ begin raise exception 'insert refused'; end $$`)
+  )
+  await db.execute(
+    sql.raw(`create trigger acceptance_fault before insert on "${table}"
+      for each row execute function acceptance_fault()`)
+  )
+
+  try {
+    await work()
+  } finally {
+    await db.execute(sql`drop function acceptance_fault() cascade`)
+  }
 }
 
 const signedOut = { ok: true, data: null }
@@ -229,11 +234,32 @@ describe('backend acceptance', () => {
     await succeedOn(admin, 'auth:sign-out')
   }, 30_000)
 
-  it('leaves no password, token or synthetic email in logs or command output', () => {
+  it('leaves no password, token or synthetic email in logs or command output', async () => {
+    const failed = { ok: false, error: { code: 'internal_error' } }
+    await signIn(admin, 'admin', PASSWORDS.recovered)
+    await rememberTokens()
+
+    // The failed statements carry a new session token and a new synthetic email.
+    await whileInsertsFail('user', () =>
+      expect(
+        admin.dispatch('users:create', {
+          username: 'pedro',
+          name: 'Pedro Ruiz',
+          password: PASSWORDS.initial,
+          roleId
+        })
+      ).resolves.toMatchObject(failed)
+    )
+    await whileInsertsFail('session', () =>
+      expect(signIn(startApp(logger), 'admin', PASSWORDS.recovered)).resolves.toMatchObject(failed)
+    )
+
+    expect(output()).toContain('insert refused')
+    expect(output()).not.toMatch(/Failed query|insert into/i)
     expect(tokens.size).toBeGreaterThan(0)
 
     for (const secret of [...Object.values(PASSWORDS), ...tokens, '@gbm.com', 'Bearer ']) {
-      expect(logs).not.toContain(secret)
+      expect(logs()).not.toContain(secret)
     }
   })
 })

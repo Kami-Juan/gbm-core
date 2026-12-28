@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest'
 
 import { createAuth } from '../../auth/auth'
 import { createDatabase } from '../client'
-import { runScript } from '../run-script'
+import { runScript, SEED_PASSWORD as PASSWORD, seedEnv } from '../run-script'
 import { account, role, rolePermission, session, user, usernameHistory } from '../schema'
 import { truncateAll } from '../truncate-all'
 
@@ -14,7 +14,6 @@ const database = createDatabase(testDatabaseUrl, logger)
 const { db } = database
 
 const SECRET = 'test-secret-test-secret-test-secret'
-const PASSWORD = 'initial-password'
 
 type SeedOptions = {
   args?: string[]
@@ -23,17 +22,7 @@ type SeedOptions = {
 
 // Runs the real CLI, the way an operator does.
 const seed = ({ args, env }: SeedOptions = {}) =>
-  runScript('db:seed', {
-    args,
-    env: {
-      DATABASE_URL: testDatabaseUrl,
-      BETTER_AUTH_SECRET: SECRET,
-      SEED_ADMIN_USERNAME: 'admin',
-      SEED_ADMIN_PASSWORD: PASSWORD,
-      SEED_ADMIN_NAME: 'Administrador',
-      ...env
-    }
-  })
+  runScript('db:seed', { args, env: seedEnv(testDatabaseUrl, env) })
 
 function signIn(username: string, password: string) {
   return createAuth(db, SECRET, logger).api.signInUsername({ body: { username, password } })

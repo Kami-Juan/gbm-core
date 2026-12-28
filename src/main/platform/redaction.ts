@@ -3,7 +3,8 @@
 const CENSOR = '[redacted]'
 
 // Matched against field names, at any depth.
-const SENSITIVE_KEY = /password|token|secret|authorization|cookie|email/i
+// `params` are the values of a failed query, should one be logged outside `err`.
+const SENSITIVE_KEY = /password|token|secret|authorization|cookie|email|^params$/i
 
 // Secrets recognizable inside free text.
 const SENSITIVE_TEXT: [RegExp, string][] = [
@@ -58,13 +59,13 @@ export function describeError(error: unknown) {
   const { code, constraint } = root as { code?: unknown; constraint?: unknown }
 
   // The outer message is what the app chose to say; a failed query's gives way to its cause.
-  const speaker = 'params' in error ? root : error
+  const reported = 'params' in error ? root : error
 
   return {
     type: root.name,
     code,
     constraint,
-    message: echoesValues(speaker) ? undefined : scrub(speaker.message),
+    message: echoesValues(reported) ? undefined : scrub(reported.message),
     stack: frames(error)
   }
 }
