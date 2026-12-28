@@ -30,7 +30,7 @@ export async function bootstrap(): Promise<void> {
   app.on('will-quit', () => void database.close())
   await assertDatabaseReady(database.db)
 
-  const auth = createAuth(database.db, env.BETTER_AUTH_SECRET)
+  const auth = createAuth(database.db, env.BETTER_AUTH_SECRET, logger)
   const sessionStore = createSessionStore({
     filePath: join(app.getPath('userData'), 'auth.session'),
     encryption: safeStorage,

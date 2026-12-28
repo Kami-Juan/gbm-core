@@ -40,6 +40,7 @@ PostgreSQL se publica en el puerto `5433` por defecto para no chocar con una ins
 | `npm run typecheck`    | TypeScript estricto, sin emitir archivos.         |
 | `npm run lint`         | ESLint 9 con orden de imports y código sin uso.   |
 | `npm run lint:fix`     | ESLint con correcciones automáticas.              |
+| `npm run lint:staged`  | ESLint y Prettier solo sobre los archivos staged. |
 | `npm run format`       | Prettier sobre todo el repositorio.               |
 | `npm run format:check` | Verifica el formato sin escribir.                 |
 | `npm run knip`         | Detecta archivos, exports y dependencias sin uso. |
@@ -82,4 +83,5 @@ El router valida el input, ejecuta los guards y el handler, y devuelve siempre u
 
 ## Notas
 
+- `npm install` activa el hook de pre-commit. Al hacer `git commit`, `lint:staged` pasa ESLint con correcciones completas y Prettier solo sobre los archivos staged. Para saltarlo usa `git commit --no-verify`; `npm run check` sigue siendo la verificación completa antes de entregar.
 - Si `npm run dev` falla con `Cannot read properties of undefined (reading 'on')` y `electron.app`, el entorno tiene exportada `ELECTRON_RUN_AS_NODE`. Arráncalo con `env -u ELECTRON_RUN_AS_NODE npm run dev`.
