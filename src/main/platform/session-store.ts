@@ -20,13 +20,24 @@ type Options = {
   filePath: string
   encryption: SessionEncryption
   logger: Logger
+  platform?: NodeJS.Platform
 }
 
 // The token reaches disk only encrypted; otherwise it lives in memory until quit.
-export function createSessionStore({ filePath, encryption, logger }: Options): SessionStore {
+export function createSessionStore({
+  filePath,
+  encryption,
+  logger,
+  platform = process.platform
+}: Options): SessionStore {
   let current: string | null = null
 
   const removeFile = () => rm(filePath, { force: true })
+
+  // Without a keyring, Chromium on Linux still "encrypts", with a key built into every
+  // installation, and tags the result "v10". macOS and Windows use the tag for real keys.
+  const isObfuscationOnly = (ciphertext: Buffer) =>
+    platform === 'linux' && ciphertext.subarray(0, 3).toString() === 'v10'
 
   async function persist(token: string): Promise<void> {
     // A previous token must not outlive the one that replaces it.
@@ -34,9 +45,13 @@ export function createSessionStore({ filePath, encryption, logger }: Options): S
 
     try {
       if (await encryption.isAsyncEncryptionAvailable()) {
-        await writeFile(filePath, await encryption.encryptStringAsync(token), { mode: 0o600 })
+        const ciphertext = await encryption.encryptStringAsync(token)
 
-        return
+        if (!isObfuscationOnly(ciphertext)) {
+          await writeFile(filePath, ciphertext, { mode: 0o600 })
+
+          return
+        }
       }
 
       logger.warn('encryption unavailable: the session will not survive a restart')
@@ -51,9 +66,15 @@ export function createSessionStore({ filePath, encryption, logger }: Options): S
         return null
       }
 
-      const { result, shouldReEncrypt } = await encryption.decryptStringAsync(
-        await readFile(filePath)
-      )
+      const ciphertext = await readFile(filePath)
+
+      if (isObfuscationOnly(ciphertext)) {
+        await removeFile()
+
+        return null
+      }
+
+      const { result, shouldReEncrypt } = await encryption.decryptStringAsync(ciphertext)
 
       if (shouldReEncrypt) {
         await persist(result)

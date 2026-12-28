@@ -246,6 +246,7 @@ email = `${username}@gbm.com`
 - `auth.api.signInUsername` devuelve `{ token, user }`.
 - El main guarda el token cifrado con `safeStorage` en `app.getPath('userData')/auth.session`.
 - Si `safeStorage.isAsyncEncryptionAvailable()` resuelve false (API asíncrona; la síncrona está deprecada), el token vive solo en memoria y la sesión no sobrevive al reinicio. Se loguea un warning.
+- En Linux sin llavero la API responde que sí puede cifrar, pero usa una clave fija de Chromium (prefijo `v10`): se trata igual que sin cifrado.
 - Al arrancar: descifrar, llamar `auth.api.getSession({ headers: authHeaders(token) })`, y limpiar si expiró o es inválida.
 - Al cerrar sesión: `auth.api.signOut`, borrar archivo y memoria.
 - El renderer solo recibe `SessionUser`; nunca el token.

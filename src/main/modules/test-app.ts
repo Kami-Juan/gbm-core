@@ -1,6 +1,6 @@
 // Test support: the real procedures behind the router, against gbm_core_test.
 import { eq } from 'drizzle-orm'
-import { pino } from 'pino'
+import { type Logger, pino } from 'pino'
 import { expect, inject } from 'vitest'
 
 import { createAuth } from '../auth/auth'
@@ -20,7 +20,7 @@ const SECRET = 'test-secret-test-secret-test-secret'
 export const PASSWORD = 'initial-password'
 
 // One signed-in "desktop": its own token, the shared database.
-export function startApp(): Router {
+export function startApp(log: Logger = logger): Router {
   let token: string | null = null
   const sessionStore: SessionStore = {
     read: async () => token,
@@ -31,9 +31,9 @@ export function startApp(): Router {
       token = null
     }
   }
-  const authFor = (client: DbClient) => createAuth(client, SECRET, logger)
+  const authFor = (client: DbClient) => createAuth(client, SECRET, log)
 
-  return createRouter(createProcedures({ db, authFor, sessionStore }), { logger })
+  return createRouter(createProcedures({ db, authFor, sessionStore }), { logger: log })
 }
 
 export const signIn = (app: Router, username: string, password = PASSWORD) =>

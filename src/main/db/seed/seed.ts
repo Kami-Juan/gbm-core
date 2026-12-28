@@ -1,9 +1,9 @@
 // CLI entry for `npm run db:seed`. The app never runs this.
 import { parseArgs } from 'node:util'
 
-import { pino } from 'pino'
-
 import { loadEnv } from '../../platform/env'
+import { createLogger } from '../../platform/logger'
+import { errorMessage } from '../../platform/redaction'
 import { connectDatabase } from '../client'
 import { assertMigrated } from '../readiness'
 import { runSeed, type SeedOutcome } from './run-seed'
@@ -43,7 +43,7 @@ function requireSeedEnv() {
 async function main(): Promise<void> {
   const { values } = parseArgs({ options: { 'reset-admin-password': { type: 'boolean' } } })
   const { databaseUrl, ...input } = requireSeedEnv()
-  const logger = pino({ level: 'silent' })
+  const logger = createLogger({ LOG_LEVEL: 'silent' })
   const database = await connectDatabase(databaseUrl, logger)
 
   try {
@@ -51,7 +51,7 @@ async function main(): Promise<void> {
 
     const outcome = await runSeed(database.db, {
       ...input,
-      logger: pino({ level: 'error' }),
+      logger: createLogger({ LOG_LEVEL: 'error' }),
       resetAdminPassword: values['reset-admin-password'] ?? false
     })
 
@@ -62,6 +62,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  console.error(`El seed falló: ${error instanceof Error ? error.message : String(error)}`)
+  console.error(`El seed falló: ${errorMessage(error)}`)
   process.exitCode = 1
 })

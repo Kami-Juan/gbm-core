@@ -1,12 +1,11 @@
 import { app, dialog } from 'electron'
 
 import { bootstrap } from './app/bootstrap'
+import { describeError, errorMessage } from './platform/redaction'
 
 void bootstrap().catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : String(error)
-
-  console.error('GBM Core failed to start:', error)
-  dialog.showErrorBox('GBM Core no pudo iniciar', message)
+  console.error('GBM Core failed to start:', describeError(error))
+  dialog.showErrorBox('GBM Core no pudo iniciar', errorMessage(error))
   app.quit()
 })
 

@@ -18,7 +18,7 @@ npm run db:seed
 npm run dev
 ```
 
-`npm run dev` abre el shell de Electron con React, Tailwind CSS y shadcn/ui. Si PostgreSQL no responde, faltan migraciones o no existe un admin, la aplicación muestra un error y no abre la ventana. También exige `BETTER_AUTH_SECRET`. El inicio de sesión ya está disponible en `window.api.auth`; las pantallas llegan en un ticket posterior. La sesión se guarda cifrada con `safeStorage` en `userData/auth.session`; sin cifrado disponible vive solo en memoria y hay que iniciar sesión de nuevo al reabrir.
+`npm run dev` abre el shell de Electron con React, Tailwind CSS y shadcn/ui. Si PostgreSQL no responde, faltan migraciones o no existe un admin, la aplicación muestra un error y no abre la ventana. También exige `BETTER_AUTH_SECRET`. El inicio de sesión ya está disponible en `window.api.auth`; las pantallas llegan en un ticket posterior. La sesión se guarda cifrada con `safeStorage` en `userData/auth.session`; sin cifrado disponible (en Linux, sin llavero) vive solo en memoria y hay que iniciar sesión de nuevo al reabrir. La verificación por sistema operativo está en `docs/safe-storage-checklist.md`.
 
 `npm run db:seed` crea los roles `Admin` y `User` y el Seeded Admin a partir de `BETTER_AUTH_SECRET` (32+ caracteres) y `SEED_ADMIN_*`. Es idempotente y la aplicación nunca lo ejecuta sola. Para recuperar el acceso del admin con la contraseña de `SEED_ADMIN_PASSWORD`:
 
@@ -67,6 +67,8 @@ src/
   shared/     tipos compartidos sin runtime de Electron
 scripts/      preparación de la base de tests
 ```
+
+`src/main/acceptance.test.ts` recorre el backend completo desde una base vacía: borra los esquemas de la base de tests, migra, siembra y sigue el ciclo de Users, Roles, Clients y Projects.
 
 Las decisiones de arquitectura están en `docs/adr/` y el vocabulario del dominio en `GLOSSARY.md`.
 
