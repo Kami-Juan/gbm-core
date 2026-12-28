@@ -17,6 +17,15 @@ export type Err = {
 
 export type Envelope<T> = Ok<T> | Err
 
+export const idSchema = z.string().min(1)
+
+// For an update of optional fields: at least one has to be given.
+export function hasChanges({ id: _id, ...changes }: { id: string; [field: string]: unknown }) {
+  return Object.values(changes).some((value) => value !== undefined)
+}
+
+export const NO_CHANGES_MESSAGE = 'Indica al menos un cambio.'
+
 // The inputs every list takes; each module spreads them and adds its filters.
 export function listQueryShape<const TSort extends readonly [string, ...string[]]>(
   sortFields: TSort,

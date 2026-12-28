@@ -15,7 +15,7 @@ import { authHeaders, isSeededAdmin, lockUserForRevocation } from '../../auth/au
 import type { DbClient } from '../../db/client'
 import { AppError } from '../../platform/errors'
 import { withTransaction } from '../../platform/transaction'
-import { findRole, findUserDetail, listUsers } from './users.queries'
+import { findRole, findUserDetail, listUsers, shareLockRole } from './users.queries'
 import type { UsersRepository } from './users.repository'
 
 type UsersDependencies = {
@@ -57,7 +57,7 @@ export function createUsersService({ db, authFor, users }: UsersDependencies) {
   }
 
   async function assertAssignableRole(roleId: string, tx: DbClient): Promise<void> {
-    const found = await findRole(tx, roleId)
+    const found = await shareLockRole(tx, roleId)
 
     if (!found || found.isSystem) {
       const message = 'Elige un rol válido.'

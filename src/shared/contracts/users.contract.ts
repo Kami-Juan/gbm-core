@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { USERNAME_PATTERN } from '../username'
 import { passwordSchema } from './auth.contract'
-import { listQueryShape } from './common.contract'
+import { hasChanges, idSchema, listQueryShape, NO_CHANGES_MESSAGE } from './common.contract'
 
 const usernameSchema = z
   .string()
@@ -15,9 +15,7 @@ const nameSchema = z
   .min(2, 'El nombre debe tener al menos 2 caracteres.')
   .max(80, 'El nombre admite como máximo 80 caracteres.')
 
-const id = z.string().min(1)
-
-export const userIdInput = z.strictObject({ id })
+export const userIdInput = z.strictObject({ id: idSchema })
 
 export type UserIdInput = z.infer<typeof userIdInput>
 
@@ -25,35 +23,30 @@ export const createUserInput = z.strictObject({
   username: usernameSchema,
   name: nameSchema,
   password: passwordSchema,
-  roleId: id
+  roleId: idSchema
 })
 
 export type CreateUserInput = z.infer<typeof createUserInput>
 
 export const updateUserInput = z
   .strictObject({
-    id,
+    id: idSchema,
     username: usernameSchema.optional(),
     name: nameSchema.optional(),
-    roleId: id.optional()
+    roleId: idSchema.optional()
   })
-  .refine(
-    ({ id: _id, ...changes }) => Object.values(changes).some((value) => value !== undefined),
-    {
-      message: 'Indica al menos un cambio.'
-    }
-  )
+  .refine(hasChanges, NO_CHANGES_MESSAGE)
 
 export type UpdateUserInput = z.infer<typeof updateUserInput>
 
-export const resetPasswordInput = z.strictObject({ id, newPassword: passwordSchema })
+export const resetPasswordInput = z.strictObject({ id: idSchema, newPassword: passwordSchema })
 
 export type ResetPasswordInput = z.infer<typeof resetPasswordInput>
 
 export const listUsersQuery = z.strictObject({
   ...listQueryShape(['name', 'username', 'createdAt'], { sortBy: 'name', sortDirection: 'asc' }),
   isActive: z.boolean().optional(),
-  roleId: id.optional()
+  roleId: idSchema.optional()
 })
 
 export type ListUsersQuery = z.infer<typeof listUsersQuery>

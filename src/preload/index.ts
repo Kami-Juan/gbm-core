@@ -26,6 +26,13 @@ const api: PreloadApi = {
     reactivate: (input) => ipcRenderer.invoke('users:reactivate', input),
     resetPassword: (input) => ipcRenderer.invoke('users:reset-password', input)
   },
+  roles: {
+    list: (input) => ipcRenderer.invoke('roles:list', input),
+    get: (input) => ipcRenderer.invoke('roles:get', input),
+    create: (input) => ipcRenderer.invoke('roles:create', input),
+    update: (input) => ipcRenderer.invoke('roles:update', input),
+    delete: (input) => ipcRenderer.invoke('roles:delete', input)
+  },
   system: {
     health: () => ipcRenderer.invoke('system:health')
   }
