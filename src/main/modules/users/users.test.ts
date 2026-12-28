@@ -1,77 +1,26 @@
 import { eq, sql } from 'drizzle-orm'
-import { pino } from 'pino'
-import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { createAuth } from '../../auth/auth'
-import { createDatabase, type DbClient } from '../../db/client'
 import { role, session, user } from '../../db/schema'
-import { runSeed } from '../../db/seed/run-seed'
-import { truncateAll } from '../../db/truncate-all'
 import { createId } from '../../platform/ids'
-import { createRouter, type Router } from '../../platform/router'
-import type { SessionStore } from '../../platform/session-store'
-import { createProcedures } from '..'
+import type { Router } from '../../platform/router'
+import { database, PASSWORD, seedDatabase, seededRoleId, signIn, startApp } from '../test-app'
 
-const logger = pino({ level: 'silent' })
-const database = createDatabase(inject('testDatabaseUrl'), logger)
 const { db } = database
-
-const SECRET = 'test-secret-test-secret-test-secret'
-const PASSWORD = 'initial-password'
-
-// One signed-in "desktop": its own token, the shared database.
-function startApp(): Router {
-  let token: string | null = null
-  const sessionStore: SessionStore = {
-    read: async () => token,
-    write: async (next) => {
-      token = next
-    },
-    clear: async () => {
-      token = null
-    }
-  }
-  const authFor = (client: DbClient) => createAuth(client, SECRET, logger)
-
-  return createRouter(createProcedures({ db, authFor, sessionStore }), {
-    logger
-  })
-}
 
 let admin: Router
 let userRoleId: string
 let adminRoleId: string
 
-async function roleId(name: string): Promise<string> {
-  const [found] = await db.select({ id: role.id }).from(role).where(eq(role.name, name))
-
-  if (!found) {
-    throw new Error(`Missing seeded role ${name}`)
-  }
-
-  return found.id
-}
-
 beforeEach(async () => {
-  await truncateAll(db)
-  await runSeed(db, {
-    secret: SECRET,
-    username: 'admin',
-    password: PASSWORD,
-    name: 'Administrador',
-    resetAdminPassword: false,
-    logger
-  })
-  userRoleId = await roleId('User')
-  adminRoleId = await roleId('Admin')
+  await seedDatabase()
+  userRoleId = await seededRoleId('User')
+  adminRoleId = await seededRoleId('Admin')
   admin = startApp()
   await signIn(admin, 'admin')
 })
 
 afterAll(() => database.close())
-
-const signIn = (app: Router, username: string, password = PASSWORD) =>
-  app.dispatch('auth:sign-in', { username, password })
 
 const newUser = (changes: Record<string, unknown> = {}) => ({
   username: 'maria',
