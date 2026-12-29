@@ -14,7 +14,7 @@ import {
 } from '@shared/contracts/projects.contract'
 import type { ErrorCode } from '@shared/errors'
 import type { Permission } from '@shared/permissions'
-import type { z } from 'zod'
+import { z } from 'zod'
 
 import { FAKE_CLIENTS, FAKE_PROJECTS, type PersonaId, PERSONAS } from './fake-data'
 
@@ -25,6 +25,8 @@ export const SCENARIOS = {
   'no-results': 'Sin resultados',
   error: 'Error interno',
   forbidden: 'Sin permiso (forbidden)',
+  'detail-loading': 'Detalle cargando',
+  'detail-error': 'Detalle con error',
   'not-found': 'Detalle no disponible'
 } as const
 
@@ -102,13 +104,16 @@ export function createFakeApi(personaId: PersonaId, scenario: ScenarioId): Proto
     permission: Permission,
     schema: z.ZodType<TInput>,
     rawInput: unknown,
-    handle: (input: TInput) => Envelope<TData>
+    handle: (input: TInput) => Envelope<TData>,
+    { detail = false } = {}
   ): Promise<Envelope<TData>> {
     const parsed = schema.safeParse(rawInput)
 
     if (!parsed.success) {
       return later(
-        fail('validation_error', 'Los datos enviados no son válidos.', parsed.error.issues)
+        fail('validation_error', 'Los datos enviados no son válidos.', {
+          fields: z.flattenError(parsed.error).fieldErrors
+        })
       )
     }
 
@@ -117,14 +122,14 @@ export function createFakeApi(personaId: PersonaId, scenario: ScenarioId): Proto
     }
 
     if (revoked || !user.permissions.includes(permission)) {
-      return later(fail('forbidden', 'No tienes permiso para realizar esta acción.'))
+      return later(fail('forbidden', 'No tienes permiso para esta operación.'))
     }
 
-    if (scenario === 'loading') {
+    if (scenario === 'loading' || (detail && scenario === 'detail-loading')) {
       return new Promise(() => {})
     }
 
-    if (scenario === 'error') {
+    if (scenario === 'error' || (detail && scenario === 'detail-error')) {
       return later(fail('internal_error', 'Ocurrió un error inesperado.'))
     }
 
@@ -141,16 +146,18 @@ export function createFakeApi(personaId: PersonaId, scenario: ScenarioId): Proto
     },
     clients: {
       list: (input) =>
-        call('clients:read', listClientsQuery, input, ({ page, pageSize, search }) => ({
-          ok: true,
-          data: paginate(
-            FAKE_CLIENTS.filter((client) => matches(search, client.name)).sort((a, b) =>
-              collator.compare(a.name, b.name)
-            ),
-            page,
-            pageSize
+        call('clients:read', listClientsQuery, input, (query) => {
+          // The fake Clients have no contact data, so only the name is searched and sorted.
+          const found = FAKE_CLIENTS.filter((client) => matches(query.search, client.name)).sort(
+            (a, b) =>
+              (query.sortDirection === 'asc' ? 1 : -1) *
+              (query.sortBy === 'createdAt'
+                ? a.createdAt.localeCompare(b.createdAt)
+                : collator.compare(a.name, b.name))
           )
-        }))
+
+          return { ok: true, data: paginate(found, query.page, query.pageSize) }
+        })
     },
     projects: {
       list: (input) =>
@@ -188,12 +195,18 @@ export function createFakeApi(personaId: PersonaId, scenario: ScenarioId): Proto
           }
         }),
       get: (input) =>
-        call('projects:read', projectIdInput, input, ({ id }) => {
-          const found =
-            scenario === 'not-found' ? undefined : projects.find((project) => project.id === id)
+        call(
+          'projects:read',
+          projectIdInput,
+          input,
+          ({ id }) => {
+            const found =
+              scenario === 'not-found' ? undefined : projects.find((project) => project.id === id)
 
-          return found ? { ok: true, data: found } : fail('not_found', 'El proyecto no existe.')
-        })
+            return found ? { ok: true, data: found } : fail('not_found', 'El proyecto no existe.')
+          },
+          { detail: true }
+        )
     }
   }
 }

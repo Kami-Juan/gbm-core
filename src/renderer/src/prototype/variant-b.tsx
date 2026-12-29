@@ -1,8 +1,10 @@
 // PROTOTYPE (#26). Variant B: icon rail, list column and a detail pane that is always
 // there. No table and no page change: browsing Projects one after another is the job.
+import type { ProjectStatus } from '@shared/contracts/projects.contract'
 import {
   Archive,
   ArrowDownNarrowWide,
+  ArrowUpDown,
   ArrowUpNarrowWide,
   CalendarDays,
   FolderOpen,
@@ -11,7 +13,7 @@ import {
   Pencil,
   Plus
 } from 'lucide-react'
-import { type KeyboardEvent, useRef } from 'react'
+import { type KeyboardEvent, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -34,6 +36,7 @@ import { formatDate, MODULE_ICONS, MODULE_LABELS, STATUS_LABELS, statusSteps } f
 import {
   AccountMenu,
   ClientFilter,
+  ClientName,
   ErrorMessage,
   Initials,
   ListFallback,
@@ -123,7 +126,7 @@ function SortControl() {
         onValueChange={(value) => setList({ sortBy: value as SortField })}
         value={list.sortBy}
       >
-        <SelectTrigger aria-label="Ordenar por" className="flex-1" size="sm">
+        <SelectTrigger aria-label="Ordenar por" className="flex-1">
           <SelectValue />
         </SelectTrigger>
         <SelectContent position="popper">
@@ -141,7 +144,7 @@ function SortControl() {
             : 'Orden descendente, cambiar a ascendente'
         }
         onClick={() => setList({ sortDirection: list.sortDirection === 'asc' ? 'desc' : 'asc' })}
-        size="icon-sm"
+        size="icon"
         variant="outline"
       >
         <Icon aria-hidden="true" />
@@ -169,7 +172,13 @@ function Projects() {
   const rows = useRef<HTMLUListElement>(null)
   const items = query.error ? [] : (query.data?.items ?? [])
   // The first of the page until one is chosen, so the pane is never blank.
-  const selectedId = route.projectId ?? items[0]?.id ?? null
+  const [dismissed, setDismissed] = useState(false)
+  const selectedId = route.projectId ?? (dismissed ? null : (items[0]?.id ?? null))
+
+  function dismiss() {
+    setDismissed(true)
+    navigate({ projectId: null })
+  }
 
   function move(event: KeyboardEvent) {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
@@ -195,10 +204,7 @@ function Projects() {
           <div className="flex items-center justify-between">
             <h1 className="text-xl font-semibold">Proyectos</h1>
             {can(session, 'projects:create') && (
-              <Button
-                onClick={() => notify('Crear proyectos se prototipa en el paso 3 (#28).')}
-                size="sm"
-              >
+              <Button onClick={() => notify('Crear proyectos se prototipa en el paso 3 (#28).')}>
                 <Plus aria-hidden="true" />
                 Nuevo
               </Button>
@@ -268,7 +274,7 @@ function Projects() {
 
       <main className="min-w-0 flex-1 overflow-y-auto">
         {selectedId ? (
-          <Detail id={selectedId} />
+          <Detail back={dismiss} id={selectedId} />
         ) : (
           <Message icon={FolderOpen} title="Ningún proyecto seleccionado" />
         )}
@@ -277,15 +283,30 @@ function Projects() {
   )
 }
 
-const LIFE_CYCLE = ['draft', 'active', 'on_hold', 'completed'] as const
+// En pausa hangs from Activo: it goes back there and cannot complete.
+const LIFE_CYCLE = ['draft', 'active', 'completed'] as const
 
-function Detail({ id }: { id: string }) {
-  const { session, navigate, notify } = useProto()
+function Stage({ status, current }: { status: ProjectStatus; current: ProjectStatus }) {
+  return (
+    <span
+      aria-current={status === current ? 'step' : undefined}
+      className={cn(
+        'rounded-full border px-2.5 py-1 whitespace-nowrap',
+        status === current ? 'border-link bg-accent font-medium text-link' : 'text-muted-foreground'
+      )}
+    >
+      {STATUS_LABELS[status]}
+    </span>
+  )
+}
+
+function Detail({ id, back }: { id: string; back: () => void }) {
+  const { session, notify } = useProto()
   const { data: project, error, retry } = useProject(id)
 
   if (error && error.code !== 'forbidden') {
     return error.code === 'not_found' ? (
-      <NotFoundMessage back={() => navigate({ projectId: null })} />
+      <NotFoundMessage back={back} />
     ) : (
       <ErrorMessage error={error} retry={retry} />
     )
@@ -309,17 +330,7 @@ function Detail({ id }: { id: string }) {
         <div className="min-w-0">
           <h2 className="text-2xl font-semibold text-balance">{project.name}</h2>
           <p className="mt-1 text-muted-foreground">
-            {can(session, 'clients:read') ? (
-              <button
-                className="cursor-pointer text-link hover:underline"
-                onClick={() => navigate({ module: 'clients', projectId: null })}
-                type="button"
-              >
-                {project.client.name}
-              </button>
-            ) : (
-              project.client.name
-            )}
+            <ClientName name={project.client.name} />
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
@@ -357,31 +368,27 @@ function Detail({ id }: { id: string }) {
         {project.status === 'cancelled' ? (
           <StatusBadge status="cancelled" />
         ) : (
-          <ol className="flex items-center gap-2 text-xs">
+          <ol className="flex items-start gap-2 text-xs">
             {LIFE_CYCLE.map((status, index) => (
-              <li className="flex flex-1 items-center gap-2 last:flex-none" key={status}>
-                <span
-                  aria-current={status === project.status ? 'step' : undefined}
-                  className={cn(
-                    'rounded-full border px-2.5 py-1 whitespace-nowrap',
-                    status === project.status
-                      ? 'border-link bg-accent font-medium text-link'
-                      : 'text-muted-foreground'
+              <li className="flex flex-1 items-start gap-2 last:flex-none" key={status}>
+                <span className="flex flex-col items-center gap-1">
+                  <Stage current={project.status} status={status} />
+                  {status === 'active' && (
+                    <>
+                      <ArrowUpDown aria-hidden="true" className="size-3 text-muted-foreground" />
+                      <Stage current={project.status} status="on_hold" />
+                    </>
                   )}
-                >
-                  {STATUS_LABELS[status]}
                 </span>
                 {index < LIFE_CYCLE.length - 1 && (
-                  <span aria-hidden="true" className="h-px flex-1 bg-border" />
+                  <span aria-hidden="true" className="mt-3 h-px flex-1 bg-border" />
                 )}
               </li>
             ))}
           </ol>
         )}
         {statusSteps(project.status).length === 0 ? (
-          <p className="mt-3 text-xs text-muted-foreground">
-            Estado final: el status ya no cambia.
-          </p>
+          <p className="mt-3 text-xs text-muted-foreground">Status final: ya no cambia.</p>
         ) : (
           canUpdate && (
             <div className="mt-3 flex flex-wrap gap-2">
@@ -389,8 +396,7 @@ function Detail({ id }: { id: string }) {
                 <Button
                   key={step.to}
                   onClick={() => notify('Cambiar el status se prototipa en el paso 3 (#28).')}
-                  size="sm"
-                  variant={step.to === 'cancelled' ? 'ghost' : 'outline'}
+                  variant="outline"
                 >
                   <step.icon aria-hidden="true" />
                   {step.label}

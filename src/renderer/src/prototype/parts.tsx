@@ -38,14 +38,14 @@ import {
 import { cn } from '@/lib/utils'
 
 import { MODULE_ICONS, MODULE_LABELS, STATUS_LABELS } from './format'
-import { type ModuleId, useClientOptions, useProto } from './store'
+import { can, type ModuleId, roleLabel, useClientOptions, useProto } from './store'
 
 const STATUS_STYLES: Record<ProjectStatus, string> = {
-  draft: 'border-slate-400/30 bg-slate-400/15 text-slate-200',
-  active: 'border-blue-400/30 bg-blue-400/15 text-blue-300',
-  on_hold: 'border-amber-400/30 bg-amber-400/15 text-amber-300',
-  completed: 'border-emerald-400/30 bg-emerald-400/15 text-emerald-300',
-  cancelled: 'border-slate-400/30 bg-transparent text-muted-foreground'
+  draft: 'border-status-neutral/30 bg-status-neutral/15 text-status-neutral',
+  active: 'border-status-active/30 bg-status-active/15 text-status-active',
+  on_hold: 'border-status-paused/30 bg-status-paused/15 text-status-paused',
+  completed: 'border-status-done/30 bg-status-done/15 text-status-done',
+  cancelled: 'border-status-neutral/30 bg-transparent text-muted-foreground'
 }
 
 export function StatusBadge({ status }: { status: ProjectStatus }) {
@@ -133,6 +133,7 @@ export function ListFallback({
   query: {
     data: { total: number } | undefined
     error: Err['error'] | undefined
+    loading: boolean
     retry: () => void
   }
   filtered: boolean
@@ -149,7 +150,8 @@ export function ListFallback({
     )
   }
 
-  if (!query.data) {
+  // An empty result that is about to be replaced says nothing yet.
+  if (!query.data || (query.loading && query.data.total === 0)) {
     return (
       <div aria-busy="true" aria-label="Cargando proyectos" role="status">
         {skeleton}
@@ -180,7 +182,7 @@ export function ListFallback({
     )
   }
 
-  const canCreate = session.permissions.includes('projects:create')
+  const canCreate = can(session, 'projects:create')
 
   return (
     <Message
@@ -265,7 +267,7 @@ export function ClientFilter({ className, short }: { className?: string; short?:
   const { session, list, setList } = useProto()
   const clients = useClientOptions()
 
-  if (!session.permissions.includes('clients:read')) {
+  if (!can(session, 'clients:read')) {
     return null
   }
 
@@ -311,7 +313,7 @@ export function Pager({
           aria-label="Página anterior"
           disabled={data.page <= 1}
           onClick={() => setList({ page: data.page - 1 })}
-          size="icon-sm"
+          size="icon"
           variant="outline"
         >
           <ChevronLeft aria-hidden="true" />
@@ -320,7 +322,7 @@ export function Pager({
           aria-label="Página siguiente"
           disabled={data.page >= data.totalPages}
           onClick={() => setList({ page: data.page + 1 })}
-          size="icon-sm"
+          size="icon"
           variant="outline"
         >
           <ChevronRight aria-hidden="true" />
@@ -360,9 +362,7 @@ export function AccountMenu({
       <DropdownMenuContent align="end" className="w-60" side={side}>
         <DropdownMenuLabel>
           <p className="truncate">{session.name}</p>
-          <p className="truncate text-xs font-normal text-muted-foreground">
-            {session.isAdmin ? 'Administrador principal' : session.role.name}
-          </p>
+          <p className="truncate text-xs font-normal text-muted-foreground">{roleLabel(session)}</p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => notify('La cuenta se prototipa en el paso 2 (#27).')}>
@@ -384,12 +384,31 @@ const MODULE_STEPS: Record<Exclude<ModuleId, 'projects'>, string> = {
   roles: 'paso 6 (#31)'
 }
 
+// A link only for those who can read Clients.
+export function ClientName({ name }: { name: string }) {
+  const { session, navigate } = useProto()
+
+  if (!can(session, 'clients:read')) {
+    return name
+  }
+
+  return (
+    <button
+      className="cursor-pointer text-link hover:underline"
+      onClick={() => navigate({ module: 'clients', projectId: null })}
+      type="button"
+    >
+      {name}
+    </button>
+  )
+}
+
 // What a variant shows where Projects do not go.
 export function OtherScreen() {
   const { session, route } = useProto()
 
   if (route.module === 'projects') {
-    return session.permissions.includes('projects:read') ? null : (
+    return can(session, 'projects:read') ? null : (
       <Message icon={Lock} title="No tienes acceso todavía">
         Tu Role no tiene Permissions. Pide al Administrador principal que te los asigne.
       </Message>

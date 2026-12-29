@@ -64,6 +64,10 @@ export function can(session: SessionUser, permission: Permission): boolean {
   return session.permissions.includes(permission)
 }
 
+export function roleLabel(session: SessionUser): string {
+  return session.isAdmin ? 'Administrador principal' : session.role.name
+}
+
 export function visibleModules(session: SessionUser): ModuleId[] {
   return [
     ...(can(session, 'projects:read') ? (['projects'] as const) : []),
@@ -155,8 +159,11 @@ export function useProjectList() {
     [api, page, search, status, clientId, sortBy, sortDirection]
   )
 
+  const query = useQuery(load, { keepPrevious: true })
+
   return {
-    ...useQuery(load, { keepPrevious: true }),
+    ...query,
+    loading: query.loading || search !== list.search,
     filtered: Boolean(list.search.trim() || list.status || list.clientId)
   }
 }

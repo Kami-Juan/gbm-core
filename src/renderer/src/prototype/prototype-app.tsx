@@ -147,7 +147,7 @@ function Session({ persona, scenario, variant }: Selection) {
       </ProtoContext>
       <div aria-live="polite" className="fixed top-3 right-3 z-[90]" role="status">
         {notice && (
-          <p className="max-w-xs rounded-md border bg-popover px-4 py-3 text-sm shadow-lg">
+          <p className="max-w-xs rounded-md border bg-popover px-4 py-3 text-sm">
             {notice.message}
           </p>
         )}

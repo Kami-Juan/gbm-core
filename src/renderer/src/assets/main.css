@@ -56,6 +56,10 @@
   --accent-foreground: #f1f5f9;
   --destructive: #b91c1c;
   --error: #f87171;
+  --status-neutral: #cbd5e1;
+  --status-active: #93c5fd;
+  --status-paused: #fcd34d;
+  --status-done: #6ee7b7;
   --link: #60a5fa;
   --border: #243049;
   --input: #6b7c96;
@@ -73,6 +77,10 @@
 @theme inline {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --color-error: var(--error);
+  --color-status-neutral: var(--status-neutral);
+  --color-status-active: var(--status-active);
+  --color-status-paused: var(--status-paused);
+  --color-status-done: var(--status-done);
   --color-link: var(--link);
   --color-background: var(--background);
   --color-foreground: var(--foreground);

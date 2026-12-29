@@ -51,6 +51,7 @@ import { formatDate, MODULE_ICONS, MODULE_LABELS, statusSteps } from './format'
 import {
   AccountMenu,
   ClientFilter,
+  ClientName,
   ErrorMessage,
   Initials,
   ListFallback,
@@ -61,7 +62,15 @@ import {
   StatusBadge,
   StatusFilter
 } from './parts'
-import { can, type SortField, useProject, useProjectList, useProto, visibleModules } from './store'
+import {
+  can,
+  roleLabel,
+  type SortField,
+  useProject,
+  useProjectList,
+  useProto,
+  visibleModules
+} from './store'
 
 export function VariantA() {
   const { session, route, navigate } = useProto()
@@ -111,7 +120,7 @@ export function VariantA() {
                 <span className="min-w-0">
                   <span className="block truncate text-sm">{session.name}</span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {session.isAdmin ? 'Administrador principal' : session.role.name}
+                    {roleLabel(session)}
                   </span>
                 </span>
               </button>
@@ -126,6 +135,20 @@ export function VariantA() {
         </div>
       </main>
     </SidebarProvider>
+  )
+}
+
+function CreationSort() {
+  const { list, setList } = useProto()
+  const newest = list.sortBy === 'createdAt' && list.sortDirection === 'desc'
+
+  return (
+    <Button
+      onClick={() => setList({ sortBy: 'createdAt', sortDirection: newest ? 'asc' : 'desc' })}
+      variant="outline"
+    >
+      {list.sortBy === 'createdAt' && !newest ? 'Más antiguos primero' : 'Más nuevos primero'}
+    </Button>
   )
 }
 
@@ -186,7 +209,7 @@ function TableSkeleton() {
 }
 
 function List() {
-  const { session, list, setList, navigate, notify } = useProto()
+  const { session, navigate, notify } = useProto()
   const query = useProjectList()
   const hasRows = !query.error && (query.data?.total ?? 0) > 0
 
@@ -206,14 +229,7 @@ function List() {
         <SearchInput className="min-w-56 flex-1" />
         <StatusFilter className="w-44" />
         <ClientFilter className="w-52" />
-        {list.sortBy !== 'createdAt' && (
-          <Button
-            onClick={() => setList({ sortBy: 'createdAt', sortDirection: 'desc' })}
-            variant="ghost"
-          >
-            Ver más nuevos primero
-          </Button>
-        )}
+        <CreationSort />
       </div>
 
       <div className="overflow-hidden rounded-lg border bg-card">
@@ -223,7 +239,7 @@ function List() {
               <SortableHead className="px-3" field="name">
                 Nombre
               </SortableHead>
-              <TableHead className="w-32 xl:w-48">Cliente</TableHead>
+              <TableHead className="w-32 lg:w-48">Cliente</TableHead>
               <SortableHead className="w-28" field="status">
                 Status
               </SortableHead>
@@ -372,19 +388,9 @@ function Detail() {
           <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
             <section className="rounded-lg border bg-card p-5">
               <h2 className="mb-4 font-medium">Datos del proyecto</h2>
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-4 tabular-nums">
                 <Fact label="Cliente">
-                  {can(session, 'clients:read') ? (
-                    <button
-                      className="cursor-pointer text-link hover:underline"
-                      onClick={() => navigate({ module: 'clients', projectId: null })}
-                      type="button"
-                    >
-                      {project.client.name}
-                    </button>
-                  ) : (
-                    project.client.name
-                  )}
+                  <ClientName name={project.client.name} />
                 </Fact>
                 <Fact label="Dirección">{project.address}</Fact>
                 <Fact label="Inicio">{formatDate(project.startDate)}</Fact>
@@ -398,7 +404,7 @@ function Detail() {
             </section>
             <section className="self-start rounded-lg border bg-card p-5">
               <h2 className="mb-4 font-medium">Registro</h2>
-              <dl className="space-y-4">
+              <dl className="space-y-4 tabular-nums">
                 <Fact label="Creado por">{project.createdBy.name}</Fact>
                 <Fact label="Creado el">{formatDate(project.createdAt)}</Fact>
                 <Fact label="Última edición">{formatDate(project.updatedAt)}</Fact>

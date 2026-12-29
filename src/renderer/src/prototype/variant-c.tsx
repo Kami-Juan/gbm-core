@@ -27,6 +27,7 @@ import { formatDate, MODULE_ICONS, MODULE_LABELS, STATUS_LABELS, statusSteps } f
 import {
   AccountMenu,
   ClientFilter,
+  ClientName,
   ErrorMessage,
   Initials,
   ListFallback,
@@ -198,7 +199,7 @@ function Projects() {
         <ClientFilter className="w-52" />
         <Button
           aria-pressed={list.sortBy === 'createdAt'}
-          className="ml-auto aria-pressed:text-link"
+          className="ml-auto"
           onClick={() =>
             setList({
               sortBy: 'createdAt',
@@ -206,7 +207,7 @@ function Projects() {
                 list.sortBy === 'createdAt' && list.sortDirection === 'desc' ? 'asc' : 'desc'
             })
           }
-          variant="ghost"
+          variant="outline"
         >
           {list.sortBy === 'createdAt' && list.sortDirection === 'asc'
             ? 'Más antiguos primero'
@@ -296,7 +297,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function PanelBody({ id, close }: { id: string; close: () => void }) {
-  const { session, navigate, notify } = useProto()
+  const { session, notify } = useProto()
   const { data: project, error, retry } = useProject(id)
 
   if (!project) {
@@ -337,19 +338,9 @@ function PanelBody({ id, close }: { id: string; close: () => void }) {
       </SheetHeader>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
-        <dl className="divide-y">
+        <dl className="divide-y tabular-nums">
           <Row label="Cliente">
-            {can(session, 'clients:read') ? (
-              <button
-                className="cursor-pointer text-link hover:underline"
-                onClick={() => navigate({ module: 'clients', projectId: null })}
-                type="button"
-              >
-                {project.client.name}
-              </button>
-            ) : (
-              project.client.name
-            )}
+            <ClientName name={project.client.name} />
           </Row>
           <Row label="Dirección">{project.address}</Row>
           <Row label="Inicio">{formatDate(project.startDate)}</Row>
@@ -372,8 +363,7 @@ function PanelBody({ id, close }: { id: string; close: () => void }) {
                 <Button
                   key={step.to}
                   onClick={() => notify('Cambiar el status se prototipa en el paso 3 (#28).')}
-                  size="sm"
-                  variant={step.to === 'cancelled' ? 'ghost' : 'outline'}
+                  variant="outline"
                 >
                   <step.icon aria-hidden="true" />
                   {step.label}
@@ -395,7 +385,7 @@ function PanelBody({ id, close }: { id: string; close: () => void }) {
               <Button
                 className="ml-auto text-error hover:text-error"
                 onClick={() => notify('Archivar se prototipa en el paso 3 (#28).')}
-                variant="ghost"
+                variant="outline"
               >
                 <Archive aria-hidden="true" />
                 Archivar
