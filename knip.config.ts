@@ -5,7 +5,9 @@ const config: KnipConfig = {
   paths: {
     '@/*': ['src/renderer/src/*'],
     '@shared/*': ['src/shared/*']
-  }
+  },
+  // PROTOTYPE (#26): shadcn components export more than the screens use.
+  ignoreIssues: { 'src/renderer/src/components/ui/**': ['exports', 'types'] }
 }
 
 export default config

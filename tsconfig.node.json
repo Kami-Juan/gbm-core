@@ -10,6 +10,7 @@
     "electron.vite.config.ts",
     "knip.config.ts",
     "vitest.config.mts",
+    "vite.prototype.config.ts",
     "scripts/**/*.ts",
     "src/main/**/*.ts",
     "src/preload/index.ts",

@@ -20,7 +20,7 @@ export function createWindow(entryUrl: string): BrowserWindow {
     minHeight: 640,
     show: false,
     title: 'GBM Core',
-    backgroundColor: '#fafafa',
+    backgroundColor: '#0b1220',
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
