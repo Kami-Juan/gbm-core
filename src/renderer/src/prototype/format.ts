@@ -38,7 +38,7 @@ export const MODULE_ICONS: Record<ModuleId, typeof Users> = {
 }
 
 export const VARIANTS = {
-  A: 'Marco azul y página',
+  A: 'Marco y página',
   B: 'Lista y detalle a la vista',
   C: 'Barra superior y panel'
 } as const

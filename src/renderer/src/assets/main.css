@@ -85,12 +85,25 @@ html[data-look='a'] {
   --chrome-glow: #123a8c;
   --chrome-foreground: #e7eeff;
   --chrome-muted: #a9bbe2;
+  --chrome-accent: #93c5fd;
   --sidebar: transparent;
   --sidebar-foreground: #e7eeff;
   --sidebar-accent: rgb(96 165 250 / 0.2);
   --sidebar-accent-foreground: #ffffff;
   --sidebar-border: rgb(255 255 255 / 0.12);
   --sidebar-ring: #93c5fd;
+}
+
+/* Dark content is navy, so the frame changes hue and gets lighter to stand apart from it. */
+html[data-look='a'].dark {
+  --chrome: #0f4a47;
+  --chrome-glow: #135c57;
+  --chrome-foreground: #eafaf7;
+  --chrome-muted: #b4d8d3;
+  --chrome-accent: #5eead4;
+  --sidebar-foreground: #eafaf7;
+  --sidebar-accent: rgb(255 255 255 / 0.12);
+  --sidebar-ring: #5eead4;
 }
 
 html[data-look='a']:not(.dark) {
@@ -123,7 +136,7 @@ html[data-look='a'] body {
   font-family: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
 }
 
-/* One navy surface behind sidebar and header, with a dotted glow at its corner. */
+/* One surface behind sidebar and header, with a dotted glow at its corner. */
 .chrome-surface {
   position: relative;
   isolation: isolate;
@@ -151,6 +164,7 @@ html[data-look='a'] body {
   --color-link: var(--link);
   --color-chrome-foreground: var(--chrome-foreground);
   --color-chrome-muted: var(--chrome-muted);
+  --color-chrome-accent: var(--chrome-accent);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

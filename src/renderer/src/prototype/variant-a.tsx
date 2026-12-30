@@ -1,4 +1,4 @@
-// PROTOTYPE (#26). Variant A, refined: sidebar and header are one navy frame, the content
+// PROTOTYPE (#26). Variant A, refined: sidebar and header are one frame, the content
 // is a rounded sheet inside it, and the detail is its own page.
 import type { SessionUser } from '@shared/contracts/auth.contract'
 import { PROJECT_STATUSES, type ProjectStatus } from '@shared/contracts/projects.contract'
@@ -123,6 +123,9 @@ const NAV_GROUPS: { label: string; modules: ModuleId[] }[] = [
 function Navigation() {
   const { session, route, navigate } = useProto()
   const visible = visibleModules(session)
+  const firstGroup = NAV_GROUPS.find((group) =>
+    group.modules.some((module) => visible.includes(module))
+  )
 
   return (
     <Sidebar collapsible="none">
@@ -135,17 +138,17 @@ function Navigation() {
 
       {/* The bottom padding keeps the last group above the prototype bar. */}
       <SidebarContent className="gap-0 pt-3 pb-16">
-        {NAV_GROUPS.map((group, index) => {
+        {NAV_GROUPS.map((group) => {
           const modules = group.modules.filter((module) => visible.includes(module))
 
           if (modules.length === 0) {
             return null
           }
 
-          // Administration sits at the bottom, away from daily work.
+          // A line separates administration from daily work, unless nothing sits above it.
           return (
-            <div className={cn(index > 0 && 'mt-auto')} key={group.label}>
-              {index > 0 && (
+            <div key={group.label}>
+              {group !== firstGroup && (
                 <SidebarSeparator className="mx-5 mb-2 data-[orientation=horizontal]:w-auto" />
               )}
               <SidebarGroup className="px-3">
@@ -162,7 +165,7 @@ function Navigation() {
                         {active && (
                           <span
                             aria-hidden="true"
-                            className="absolute top-2 bottom-2 -left-3 w-1 rounded-r-full bg-primary"
+                            className="absolute top-2 bottom-2 -left-3 w-1 rounded-r-full bg-primary dark:bg-chrome-accent"
                           />
                         )}
                         <SidebarMenuButton
@@ -171,7 +174,7 @@ function Navigation() {
                           isActive={active}
                           onClick={() => navigate({ module, projectId: null })}
                         >
-                          <Icon aria-hidden="true" className={cn(active && 'text-blue-300')} />
+                          <Icon aria-hidden="true" className={cn(active && 'text-chrome-accent')} />
                           <span>{MODULE_LABELS[module]}</span>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
