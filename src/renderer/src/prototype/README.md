@@ -12,9 +12,13 @@ guarda: `?variant=B&persona=lectura&scenario=empty`.
 
 | Variante | Estructura                                                                   |
 | -------- | ---------------------------------------------------------------------------- |
-| A        | Barra lateral con texto, tabla a todo el ancho, detalle en página aparte     |
+| A        | Barra lateral y cabecera en un marco azul, contenido redondeado, página      |
 | B        | Riel de iconos, lista de dos líneas y detalle siempre a la vista             |
 | C        | Módulos arriba, status como pestañas, tabla ancha y detalle en panel lateral |
+
+A está refinada con la referencia del mantenedor: Figtree, azul `#3b82f6` y filtros en
+píldora. `?tone=dark` deja el contenido oscuro; el claro contradice el §5 del diseño hasta
+que se decida.
 
 No hay escrituras: crear, editar, archivar y cambiar el status muestran un aviso (#28).
 

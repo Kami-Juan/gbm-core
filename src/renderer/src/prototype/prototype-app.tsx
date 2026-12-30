@@ -4,11 +4,11 @@
 // have? Three variants, switched with `?variant=A|B|C` or the floating bar. `?persona=`
 // and `?scenario=` compare Roles and force states.
 import type { SessionUser } from '@shared/contracts/auth.contract'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 
 import { createFakeApi, type ProtoApi, type ScenarioId, SCENARIOS } from './fake-api'
 import { type PersonaId, PERSONAS } from './fake-data'
-import { type VariantId, VARIANTS } from './format'
+import { type ToneId, TONES, type VariantId, VARIANTS } from './format'
 import { PrototypeBar, type Selection } from './prototype-bar'
 import {
   ForbiddenContext,
@@ -39,13 +39,20 @@ function readSelection(): Selection {
   return {
     variant: read<VariantId>('variant', VARIANTS, 'A'),
     persona: read<PersonaId>('persona', PERSONAS, 'admin'),
-    scenario: read<ScenarioId>('scenario', SCENARIOS, 'normal')
+    scenario: read<ScenarioId>('scenario', SCENARIOS, 'normal'),
+    tone: read<ToneId>('tone', TONES, 'light')
   }
 }
 
 export function PrototypeApp() {
   const [selection, setSelection] = useState(readSelection)
-  const { variant, persona, scenario } = selection
+  const { variant, persona, scenario, tone } = selection
+
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.dataset.look = variant === 'A' ? 'a' : ''
+    root.classList.toggle('dark', variant !== 'A' || tone === 'dark')
+  }, [variant, tone])
 
   useEffect(() => {
     window.history.replaceState(null, '', `?${new URLSearchParams(selection)}`)
@@ -68,7 +75,7 @@ export function PrototypeApp() {
   )
 }
 
-function Session({ persona, scenario, variant }: Selection) {
+function Session({ persona, scenario, variant }: Omit<Selection, 'tone'>) {
   const api = useMemo<ProtoApi>(() => createFakeApi(persona, scenario), [persona, scenario])
   const [session, setSession] = useState<SessionUser | null>(null)
   const [route, setRoute] = useState<Route>({ module: 'projects', projectId: null })
@@ -145,7 +152,7 @@ function Session({ persona, scenario, variant }: Selection) {
       >
         <Variant />
       </ProtoContext>
-      <div aria-live="polite" className="fixed top-3 right-3 z-[90]" role="status">
+      <div aria-live="polite" className="fixed top-[4.5rem] right-3 z-[90]" role="status">
         {notice && (
           <p className="max-w-xs rounded-md border bg-popover px-4 py-3 text-sm">
             {notice.message}

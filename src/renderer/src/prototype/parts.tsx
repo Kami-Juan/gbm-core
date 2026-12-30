@@ -206,18 +206,24 @@ export function ListFallback({
   )
 }
 
-export function SearchInput({ className }: { className?: string }) {
+export function SearchInput({
+  className,
+  inputClassName
+}: {
+  className?: string
+  inputClassName?: string
+}) {
   const { list, setList } = useProto()
 
   return (
     <div className={cn('relative', className)}>
       <Search
         aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+        className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
       />
       <Input
         aria-label="Buscar proyectos"
-        className="px-8"
+        className={cn('px-8', inputClassName)}
         maxLength={100}
         onChange={(event) => setList({ search: event.target.value })}
         placeholder="Buscar por nombre o dirección"
@@ -332,11 +338,14 @@ export function Pager({
   )
 }
 
-export function Initials({ name }: { name: string }) {
+export function Initials({ name, className }: { name: string; className?: string }) {
   return (
     <span
       aria-hidden="true"
-      className="flex size-8 shrink-0 items-center justify-center rounded-full border bg-card text-xs font-medium"
+      className={cn(
+        'flex size-8 shrink-0 items-center justify-center rounded-full border bg-card text-xs font-medium',
+        className
+      )}
     >
       {name
         .split(' ')

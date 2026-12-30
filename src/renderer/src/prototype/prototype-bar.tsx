@@ -1,13 +1,20 @@
-// PROTOTYPE (#26): the floating bar that switches variant, persona and scenario. Light on
-// purpose, so it is not read as part of the design.
+// PROTOTYPE (#26): the floating bar that switches variant, persona, scenario and, in A, the
+// content tone. It inverts against the page, so it is not read as part of the design.
 import { ChevronLeft, ChevronRight, FlaskConical, Minus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
+import { cn } from '@/lib/utils'
+
 import { type ScenarioId, SCENARIOS } from './fake-api'
 import { type PersonaId, PERSONAS } from './fake-data'
-import { type VariantId, VARIANTS } from './format'
+import { type ToneId, TONES, type VariantId, VARIANTS } from './format'
 
-export type Selection = { variant: VariantId; persona: PersonaId; scenario: ScenarioId }
+export type Selection = {
+  variant: VariantId
+  persona: PersonaId
+  scenario: ScenarioId
+  tone: ToneId
+}
 
 const VARIANT_IDS = Object.keys(VARIANTS) as VariantId[]
 
@@ -16,9 +23,9 @@ const OWNS_ARROWS =
   'input, textarea, select, [contenteditable], [role=listbox], [role=menu], [role=combobox], ul'
 
 const buttonClass =
-  'flex size-7 cursor-pointer items-center justify-center rounded-full hover:bg-slate-200'
+  'flex size-7 cursor-pointer items-center justify-center rounded-full hover:bg-slate-500/30'
 
-const selectClass = 'h-7 cursor-pointer rounded-md border border-slate-300 bg-white px-1.5'
+const selectClass = 'h-7 cursor-pointer rounded-md border border-slate-500/50 bg-inherit px-1.5'
 
 export function PrototypeBar({
   selection,
@@ -28,7 +35,8 @@ export function PrototypeBar({
   onChange: (changes: Partial<Selection>) => void
 }) {
   const [open, setOpen] = useState(true)
-  const { variant, persona, scenario } = selection
+  const { variant, persona, scenario, tone } = selection
+  const onLightPage = variant === 'A' && tone === 'light'
 
   function step(offset: number) {
     const next = VARIANT_IDS.indexOf(variant) + offset + VARIANT_IDS.length
@@ -55,7 +63,14 @@ export function PrototypeBar({
 
   return (
     // Radix switches pointer events off on the body while a menu is open.
-    <div className="pointer-events-auto fixed bottom-3 left-1/2 z-[100] flex -translate-x-1/2 items-center gap-2 rounded-full border border-slate-300 bg-white px-2 py-1.5 text-xs whitespace-nowrap text-slate-900 shadow-2xl">
+    <div
+      className={cn(
+        'pointer-events-auto fixed bottom-3 left-1/2 z-[100] flex -translate-x-1/2 items-center gap-2 rounded-full border px-2 py-1.5 text-xs whitespace-nowrap shadow-2xl',
+        onLightPage
+          ? 'border-slate-700 bg-slate-900 text-white'
+          : 'border-slate-300 bg-white text-slate-900'
+      )}
+    >
       {!open ? (
         <button
           aria-label="Mostrar barra del prototipo"
@@ -111,6 +126,20 @@ export function PrototypeBar({
               </option>
             ))}
           </select>
+          {variant === 'A' && (
+            <select
+              aria-label="Tono del contenido"
+              className={selectClass}
+              onChange={(event) => onChange({ tone: event.target.value as ToneId })}
+              value={tone}
+            >
+              {Object.entries(TONES).map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          )}
           <button
             aria-label="Ocultar barra del prototipo"
             className={buttonClass}
