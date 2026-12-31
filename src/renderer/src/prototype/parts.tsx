@@ -1,4 +1,4 @@
-// PROTOTYPE (#26, #27): small pieces the screens share.
+// PROTOTYPE (#26, #27, #28): small pieces the screens share.
 import type { Err } from '@shared/contracts/common.contract'
 import type { ProjectStatus } from '@shared/contracts/projects.contract'
 import {
@@ -126,7 +126,13 @@ export function ErrorMessage({ error, retry }: { error: Err['error']; retry: () 
   )
 }
 
-export function NotFoundMessage({ back }: { back: () => void }) {
+export function NotFoundMessage({
+  back,
+  children = 'El proyecto fue archivado o dejó de existir.'
+}: {
+  back: () => void
+  children?: ReactNode
+}) {
   return (
     <Message
       action={
@@ -137,7 +143,7 @@ export function NotFoundMessage({ back }: { back: () => void }) {
       icon={SearchX}
       title="Ya no está disponible"
     >
-      El proyecto fue archivado o dejó de existir.
+      {children}
     </Message>
   )
 }
@@ -157,7 +163,7 @@ export function ListFallback({
   filtered: boolean
   skeleton: ReactElement
 }) {
-  const { session, setList, notify } = useProto()
+  const { session, setList, navigate } = useProto()
 
   if (query.error) {
     // The session reload that follows takes this screen away.
@@ -206,10 +212,7 @@ export function ListFallback({
     <Message
       action={
         canCreate && (
-          <Button
-            onClick={() => notify('Crear proyectos se prototipa en el paso 3 (#28).')}
-            variant="outline"
-          >
+          <Button onClick={() => navigate({ form: 'create' })} variant="outline">
             Crear el primer proyecto
           </Button>
         )

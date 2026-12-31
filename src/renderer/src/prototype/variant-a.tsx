@@ -1,9 +1,8 @@
-// PROTOTYPE (#26, #27). Variant A, refined: sidebar and header are one frame, the content
+// PROTOTYPE (#26, #27, #28). Variant A, refined: sidebar and header are one frame, the content
 // is a rounded sheet inside it, and the detail is its own page.
 import type { SessionUser } from '@shared/contracts/auth.contract'
 import { PROJECT_STATUSES, type ProjectStatus } from '@shared/contracts/projects.contract'
 import {
-  Archive,
   ArrowLeft,
   CalendarDays,
   ChevronDown,
@@ -11,12 +10,10 @@ import {
   ChevronUp,
   CirclePlus,
   DraftingCompass,
-  MoreHorizontal,
-  Pencil,
   Plus,
   X
 } from 'lucide-react'
-import type { CSSProperties, ReactNode } from 'react'
+import { type CSSProperties, Fragment, type ReactNode } from 'react'
 
 import {
   Breadcrumb,
@@ -30,7 +27,6 @@ import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger
@@ -59,7 +55,7 @@ import {
 import { cn } from '@/lib/utils'
 
 import { AccountMenu } from './account-menu'
-import { formatDate, MODULE_ICONS, MODULE_LABELS, STATUS_LABELS, statusSteps } from './format'
+import { formatDate, MODULE_ICONS, MODULE_LABELS, STATUS_LABELS } from './format'
 import {
   ClientName,
   ErrorMessage,
@@ -71,6 +67,8 @@ import {
   SearchInput,
   StatusBadge
 } from './parts'
+import { ProjectActions } from './project-actions'
+import { ProjectForm } from './project-form'
 import {
   can,
   isSessionError,
@@ -88,6 +86,13 @@ export function VariantA() {
   const { session, route } = useProto()
   const inProjects = route.module === 'projects' && can(session, 'projects:read')
   const projectId = inProjects ? route.projectId : null
+  // A form is only for those who may submit it.
+  const form =
+    inProjects && route.form === 'create' && can(session, 'projects:create')
+      ? 'create'
+      : inProjects && route.form === 'edit' && projectId && can(session, 'projects:update')
+        ? 'edit'
+        : null
   // Read here because the header names the Project too.
   const detail = useProject(projectId)
 
@@ -100,14 +105,23 @@ export function VariantA() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 shrink-0 items-center justify-between gap-4 pr-5 pl-6">
-          <Trail name={projectId ? (detail.data?.name ?? 'Cargando…') : null} />
+          <Trail form={form} name={projectId ? (detail.data?.name ?? 'Cargando…') : null} />
           <UserMenu session={session} />
         </header>
 
         <main className="min-h-0 flex-1 overflow-hidden rounded-tl-[28px] bg-background text-foreground">
           <div className="h-full overflow-y-auto">
             <div className="mx-auto max-w-6xl px-6 pt-7 pb-24 lg:px-8">
-              {!inProjects ? <OtherScreen /> : projectId ? <Detail query={detail} /> : <List />}
+              {!inProjects ? (
+                <OtherScreen />
+              ) : form ? (
+                // Another Project is another form, not the same one with new values.
+                <ProjectForm key={`${form}:${projectId}`} />
+              ) : projectId ? (
+                <Detail query={detail} />
+              ) : (
+                <List />
+              )}
             </div>
           </div>
         </main>
@@ -191,16 +205,25 @@ function Navigation() {
   )
 }
 
-// Where you are, and the way back from a Project.
-function Trail({ name }: { name: string | null }) {
+// Where you are, and the way back: from a form to the Project, from a Project to the list.
+function Trail({ name, form }: { name: string | null; form: 'create' | 'edit' | null }) {
   const { route, navigate } = useProto()
-  const back = () => navigate({ projectId: null })
+  const toList = () => navigate({ projectId: null })
+  const toProject = () => navigate({ form: null })
+  const back = form === 'edit' ? toProject : toList
+  const page = form === 'create' ? 'Nuevo proyecto' : form === 'edit' ? 'Editar' : null
+  // The list has no parent; a Project is a link only when a form sits below it.
+  const crumbs: { label: string; go: (() => void) | null }[] = [
+    { label: MODULE_LABELS[route.module], go: name !== null || page ? toList : null },
+    ...(name !== null ? [{ label: name, go: page ? toProject : null }] : []),
+    ...(page ? [{ label: page, go: null }] : [])
+  ]
 
   return (
     <div className="flex min-w-0 items-center gap-3">
-      {name !== null && (
+      {crumbs.length > 1 && (
         <button
-          aria-label="Volver a la lista"
+          aria-label={form === 'edit' ? 'Volver al proyecto' : 'Volver a la lista'}
           className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20"
           onClick={back}
           type="button"
@@ -210,29 +233,28 @@ function Trail({ name }: { name: string | null }) {
       )}
       <Breadcrumb className="min-w-0">
         <BreadcrumbList className="flex-nowrap text-[15px] text-chrome-muted">
-          {name === null ? (
-            <BreadcrumbItem>
-              <BreadcrumbPage className="font-semibold text-white">
-                {MODULE_LABELS[route.module]}
-              </BreadcrumbPage>
-            </BreadcrumbItem>
-          ) : (
-            <>
-              <BreadcrumbItem>
-                <BreadcrumbLink asChild>
-                  <button className="cursor-pointer hover:text-white!" onClick={back} type="button">
-                    {MODULE_LABELS[route.module]}
-                  </button>
-                </BreadcrumbLink>
+          {crumbs.map(({ label, go }, index) => (
+            <Fragment key={index}>
+              {index > 0 && <BreadcrumbSeparator />}
+              <BreadcrumbItem className={index > 0 ? 'min-w-0' : undefined}>
+                {go ? (
+                  <BreadcrumbLink asChild>
+                    <button
+                      className="max-w-60 cursor-pointer truncate hover:text-white!"
+                      onClick={go}
+                      type="button"
+                    >
+                      {label}
+                    </button>
+                  </BreadcrumbLink>
+                ) : (
+                  <BreadcrumbPage className="truncate font-semibold text-white">
+                    {label}
+                  </BreadcrumbPage>
+                )}
               </BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem className="min-w-0">
-                <BreadcrumbPage className="truncate font-semibold text-white">
-                  {name}
-                </BreadcrumbPage>
-              </BreadcrumbItem>
-            </>
-          )}
+            </Fragment>
+          ))}
         </BreadcrumbList>
       </Breadcrumb>
     </div>
@@ -342,7 +364,7 @@ const STATUS_DOTS: Record<ProjectStatus, string> = {
 
 function Filters() {
   const { session, list, setList } = useProto()
-  const clients = useClientOptions()
+  const clients = useClientOptions().data?.items ?? []
 
   return (
     <div className="flex flex-wrap items-center gap-2.5 p-4">
@@ -438,7 +460,7 @@ function TableSkeleton() {
 }
 
 function List() {
-  const { session, navigate, notify } = useProto()
+  const { session, navigate } = useProto()
   const query = useProjectList()
   const hasRows = !query.error && (query.data?.total ?? 0) > 0
 
@@ -449,7 +471,7 @@ function List() {
         {can(session, 'projects:create') && (
           <Button
             className="h-12 rounded-2xl px-6 text-base font-semibold shadow-lg shadow-primary/30 has-[>svg]:px-6"
-            onClick={() => notify('Crear proyectos se prototipa en el paso 3 (#28).')}
+            onClick={() => navigate({ form: 'create' })}
           >
             <Plus aria-hidden="true" className="size-5" />
             Nuevo proyecto
@@ -525,7 +547,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function Detail({ query }: { query: ReturnType<typeof useProject> }) {
-  const { session, navigate, notify } = useProto()
+  const { navigate } = useProto()
   const { data: project, error, retry } = query
 
   if (error && !isSessionError(error)) {
@@ -546,9 +568,6 @@ function Detail({ query }: { query: ReturnType<typeof useProject> }) {
     )
   }
 
-  const steps = can(session, 'projects:update') ? statusSteps(project.status) : []
-  const buttonClass = 'h-11 rounded-xl px-4 text-[15px] has-[>svg]:px-4'
-
   return (
     <>
       <header className="mb-6">
@@ -560,49 +579,8 @@ function Detail({ query }: { query: ReturnType<typeof useProject> }) {
             {formatDate(project.startDate)} – {formatDate(project.endDate)}
           </span>
         </div>
-        <div className="mt-4 flex flex-wrap items-center gap-2.5">
-          {steps.map((step, index) => (
-            <Button
-              className={cn(
-                buttonClass,
-                index === 0 && step.to !== 'cancelled' ? 'shadow-md shadow-primary/30' : 'shadow-sm'
-              )}
-              key={step.to}
-              onClick={() => notify('Cambiar el status se prototipa en el paso 3 (#28).')}
-              variant={index === 0 && step.to !== 'cancelled' ? 'default' : 'outline'}
-            >
-              <step.icon aria-hidden="true" />
-              {step.label}
-            </Button>
-          ))}
-          {can(session, 'projects:update') && (
-            <Button
-              className={cn(buttonClass, 'shadow-sm')}
-              onClick={() => notify('Editar se prototipa en el paso 3 (#28).')}
-              variant="outline"
-            >
-              <Pencil aria-hidden="true" />
-              Editar
-            </Button>
-          )}
-          {can(session, 'projects:delete') && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button aria-label="Más acciones" className="size-11 rounded-xl" variant="ghost">
-                  <MoreHorizontal aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="rounded-xl">
-                <DropdownMenuItem
-                  className="text-error focus:text-error"
-                  onSelect={() => notify('Archivar se prototipa en el paso 3 (#28).')}
-                >
-                  <Archive aria-hidden="true" className="text-error" />
-                  Archivar
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+        <div className="mt-4">
+          <ProjectActions project={project} refresh={retry} />
         </div>
       </header>
 

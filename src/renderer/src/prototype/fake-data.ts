@@ -1,9 +1,11 @@
-// PROTOTYPE (#26, #27): made-up Clients, Projects, personas and sign-in accounts. Throwaway.
+// PROTOTYPE (#26, #27, #28): made-up Clients, Projects, personas and sign-in accounts. Throwaway.
 import type { SessionUser } from '@shared/contracts/auth.contract'
-import type { ProjectStatus } from '@shared/contracts/projects.contract'
+import type { ClientDetail } from '@shared/contracts/clients.contract'
+import type { ProjectDetail, ProjectStatus } from '@shared/contracts/projects.contract'
 import { type Permission, PERMISSIONS } from '@shared/permissions'
 
-export type PersonaId = 'admin' | 'arquitecto' | 'lectura' | 'sin-clientes' | 'sin-permisos'
+export type PersonaId =
+  'admin' | 'arquitecto' | 'proyectos' | 'lectura' | 'sin-clientes' | 'sin-permisos'
 
 function persona(
   id: string,
@@ -34,6 +36,16 @@ export const PERSONAS: Record<PersonaId, { label: string; user: SessionUser }> =
       'clients:read',
       'clients:create',
       'clients:update',
+      'projects:read',
+      'projects:create',
+      'projects:update'
+    ])
+  },
+  // Creates Projects but cannot create Clients: the Client picker has no "Crear cliente".
+  proyectos: {
+    label: 'Crea proyectos, no clientes',
+    user: persona('lmarin', 'Luis Marín', 'Proyectos', [
+      'clients:read',
       'projects:read',
       'projects:create',
       'projects:update'
@@ -76,12 +88,13 @@ const CLIENT_NAMES = [
   'Ñandú Estudios'
 ]
 
-export const FAKE_CLIENTS = CLIENT_NAMES.map((name, index) => ({
+export const FAKE_CLIENTS: ClientDetail[] = CLIENT_NAMES.map((name, index) => ({
   id: `client-${index + 1}`,
   name,
   contactName: null,
   contactEmail: null,
   contactPhone: null,
+  notes: null,
   createdAt: new Date(Date.UTC(2025, 0, index + 1)).toISOString(),
   updatedAt: new Date(Date.UTC(2025, 0, index + 1)).toISOString()
 }))
@@ -149,7 +162,7 @@ function pick<T>(items: readonly T[], index: number): T {
   return items[index % items.length] as T
 }
 
-export const FAKE_PROJECTS = Array.from({ length: 47 }, (_, index) => {
+export const FAKE_PROJECTS: ProjectDetail[] = Array.from({ length: 47 }, (_, index) => {
   const client = pick(FAKE_CLIENTS, index * 3)
   const status = pick(STATUS_CYCLE, index)
   const round = Math.floor(index / PROJECT_NAMES.length)

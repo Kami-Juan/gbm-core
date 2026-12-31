@@ -1,4 +1,4 @@
-// PROTOTYPE (#26, #27): the state the screens share: the signed-in User, the route and the
+// PROTOTYPE (#26, #27, #28): the state the screens share: the signed-in User, the route and the
 // list filters. Throwaway.
 import type { SessionUser } from '@shared/contracts/auth.contract'
 import type { Envelope, Err } from '@shared/contracts/common.contract'
@@ -14,6 +14,8 @@ export type ModuleId = 'projects' | 'clients' | 'users' | 'roles'
 export type Route = {
   module: ModuleId
   projectId: string | null
+  // The create or edit form of the Projects module; `edit` needs a `projectId`.
+  form: 'create' | 'edit' | null
 }
 
 export type SortField = 'name' | 'status' | 'startDate' | 'createdAt'
@@ -27,7 +29,7 @@ export type ListState = {
   page: number
 }
 
-export const INITIAL_ROUTE: Route = { module: 'projects', projectId: null }
+export const INITIAL_ROUTE: Route = { module: 'projects', projectId: null, form: null }
 
 export const INITIAL_LIST: ListState = {
   search: '',
@@ -42,7 +44,10 @@ export type Proto = {
   api: ProtoApi
   session: SessionUser
   route: Route
+  // Leaving the form with unsaved changes asks first; `form` goes back to none unless given.
   navigate: (route: Partial<Route>) => void
+  // A form says whether it holds changes that leaving would lose.
+  setDirty: (dirty: boolean) => void
   list: ListState
   // Any change other than the page goes back to page 1.
   setList: (changes: Partial<ListState>) => void
@@ -135,7 +140,9 @@ function useQuery<T>(
   }, [load, attempt, onSessionError])
 
   const fresh = settled !== null && settled.load === load && settled.attempt === attempt
-  const result = fresh || (keepPrevious && settled?.result.ok) ? settled?.result : undefined
+  // A refresh of the same request keeps what it showed; another request does not.
+  const keep = settled?.result.ok && (keepPrevious || settled.load === load)
+  const result = fresh || keep ? settled?.result : undefined
 
   return {
     data: result?.ok ? result.data : undefined,
@@ -195,5 +202,5 @@ export function useClientOptions() {
   const { api, session } = useProto()
   const load = useCallback(() => api.clients.list({ pageSize: 100 }), [api])
 
-  return useQuery(can(session, 'clients:read') ? load : null).data?.items ?? []
+  return useQuery(can(session, 'clients:read') ? load : null)
 }

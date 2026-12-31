@@ -1,18 +1,25 @@
-// PROTOTYPE (#26, #27): in-memory stand-in for `window.api`, which contextBridge makes
+// PROTOTYPE (#26, #27, #28): in-memory stand-in for `window.api`, which contextBridge makes
 // read-only. Validates with the real contracts and copies the service rules. Session rules
-// come from auth.procedures.ts and auth.guard.ts; Project writes are prototyped in #28.
-// Throwaway.
+// come from auth.procedures.ts and auth.guard.ts; Project and Client writes copy
+// projects.service.ts and clients.service.ts. Throwaway.
 import type { PreloadApi } from '@shared/api'
 import { changePasswordInput, type SessionUser, signInInput } from '@shared/contracts/auth.contract'
-import { listClientsQuery } from '@shared/contracts/clients.contract'
+import {
+  type ClientDetail,
+  createClientInput,
+  listClientsQuery
+} from '@shared/contracts/clients.contract'
 import type { Envelope, Paginated } from '@shared/contracts/common.contract'
 import {
+  createProjectInput,
   type ListProjectsInput,
   listProjectsQuery,
   PROJECT_STATUSES,
+  type ProjectDetail,
   projectIdInput,
   type ProjectStatus,
-  type ProjectSummary
+  type ProjectSummary,
+  updateProjectInput
 } from '@shared/contracts/projects.contract'
 import type { ErrorCode } from '@shared/errors'
 import type { Permission } from '@shared/permissions'
@@ -40,7 +47,10 @@ export const SCENARIOS = {
   forbidden: 'Sin permiso (forbidden)',
   'detail-loading': 'Detalle cargando',
   'detail-error': 'Detalle con error',
-  'not-found': 'Detalle no disponible'
+  'not-found': 'Detalle no disponible',
+  'no-clients': 'Sin clientes',
+  'save-error': 'Error al guardar',
+  'archived-elsewhere': 'Archivado por otra persona'
 } as const
 
 export type ScenarioId = keyof typeof SCENARIOS
@@ -61,6 +71,24 @@ export const NEXT_STATUSES: Record<ProjectStatus, readonly ProjectStatus[]> = {
   cancelled: []
 }
 
+const STATUS_NAMES: Record<ProjectStatus, string> = {
+  draft: 'borrador',
+  active: 'activo',
+  on_hold: 'en pausa',
+  completed: 'completado',
+  cancelled: 'cancelado'
+}
+
+// Both are `YYYY-MM-DD`, so text order is date order. Copied from projects.service.ts.
+function checkDates(
+  startDate: string | null | undefined,
+  endDate: string | null | undefined
+): Envelope<never> | null {
+  return startDate && endDate && endDate < startDate
+    ? invalidField('endDate', 'La fecha de fin no puede ser anterior a la de inicio.')
+    : null
+}
+
 // `address` in the summary is an accepted backend change the contract does not have yet.
 type ProtoProjectSummary = ProjectSummary & { address: string }
 
@@ -68,11 +96,10 @@ export type ProtoApi = {
   auth: PreloadApi['auth']
   // What the prototype bar can do to the fake main process.
   proto: { endSession: () => void }
-  clients: Pick<PreloadApi['clients'], 'list'>
+  clients: Pick<PreloadApi['clients'], 'list' | 'create'>
   projects: {
     list: (input: ListProjectsInput) => Promise<Envelope<Paginated<ProtoProjectSummary>>>
-    get: PreloadApi['projects']['get']
-  }
+  } & Pick<PreloadApi['projects'], 'get' | 'create' | 'update' | 'delete'>
 }
 
 const LATENCY_MS = 220
@@ -142,7 +169,28 @@ export function createFakeApi(personaId: PersonaId, scenario: ScenarioId): Proto
   // `session-ended` plays a session that dies before the first data call, once.
   let expiryPending = scenario === 'session-ended'
 
-  const projects = scenario === 'empty' ? [] : FAKE_PROJECTS
+  // Writes change these copies, never the shared fixtures.
+  const projects: ProjectDetail[] = scenario === 'empty' ? [] : FAKE_PROJECTS.map((p) => ({ ...p }))
+  const clients: ClientDetail[] =
+    scenario === 'no-clients' ? [] : FAKE_CLIENTS.map((c) => ({ ...c }))
+  let nextProject = FAKE_PROJECTS.length + 1
+  let nextClient = FAKE_CLIENTS.length + 1
+  // `archived-elsewhere`: the first write to a Project finds it archived by someone else.
+  let archiveElsewherePending = scenario === 'archived-elsewhere'
+
+  function lostToArchive(id: string): boolean {
+    if (!archiveElsewherePending) {
+      return false
+    }
+
+    archiveElsewherePending = false
+    projects.splice(
+      projects.findIndex((project) => project.id === id),
+      1
+    )
+
+    return true
+  }
 
   const accounts = new Map<string, Account>(
     [
@@ -177,7 +225,7 @@ export function createFakeApi(personaId: PersonaId, scenario: ScenarioId): Proto
     schema: z.ZodType<TInput>,
     rawInput: unknown,
     handle: (input: TInput) => Envelope<TData>,
-    { detail = false } = {}
+    { detail = false, write = false } = {}
   ): Promise<Envelope<TData>> {
     const parsed = schema.safeParse(rawInput)
 
@@ -215,7 +263,11 @@ export function createFakeApi(personaId: PersonaId, scenario: ScenarioId): Proto
       return new Promise(() => {})
     }
 
-    if (scenario === 'error' || (detail && scenario === 'detail-error')) {
+    if (
+      scenario === 'error' ||
+      (detail && scenario === 'detail-error') ||
+      (write && scenario === 'save-error')
+    ) {
       return later(fail('internal_error', 'Ocurrió un error inesperado.'))
     }
 
@@ -300,16 +352,49 @@ export function createFakeApi(personaId: PersonaId, scenario: ScenarioId): Proto
       list: (input) =>
         call('clients:read', listClientsQuery, input, (query) => {
           // The fake Clients have no contact data, so only the name is searched and sorted.
-          const found = FAKE_CLIENTS.filter((client) => matches(query.search, client.name)).sort(
-            (a, b) =>
-              (query.sortDirection === 'asc' ? 1 : -1) *
-              (query.sortBy === 'createdAt'
-                ? a.createdAt.localeCompare(b.createdAt)
-                : collator.compare(a.name, b.name))
-          )
+          const found = clients
+            .filter((client) => matches(query.search, client.name))
+            .sort(
+              (a, b) =>
+                (query.sortDirection === 'asc' ? 1 : -1) *
+                (query.sortBy === 'createdAt'
+                  ? a.createdAt.localeCompare(b.createdAt)
+                  : collator.compare(a.name, b.name))
+            )
 
           return { ok: true, data: paginate(found, query.page, query.pageSize) }
-        })
+        }),
+      // clients.service.ts: the name is unique among unarchived Clients, ignoring case.
+      create: (input) =>
+        call(
+          'clients:create',
+          createClientInput,
+          input,
+          (client) => {
+            if (clients.some((other) => other.name.toLowerCase() === client.name.toLowerCase())) {
+              return fail('conflict', 'Ya existe un cliente con ese nombre.', {
+                reason: 'duplicate_client_name'
+              })
+            }
+
+            const now = new Date().toISOString()
+            const created: ClientDetail = {
+              id: `client-${nextClient++}`,
+              name: client.name,
+              contactName: client.contactName ?? null,
+              contactEmail: client.contactEmail ?? null,
+              contactPhone: client.contactPhone ?? null,
+              notes: client.notes ?? null,
+              createdAt: now,
+              updatedAt: now
+            }
+
+            clients.push(created)
+
+            return { ok: true, data: created }
+          },
+          { write: true }
+        )
     },
     projects: {
       list: (input) =>
@@ -358,6 +443,120 @@ export function createFakeApi(personaId: PersonaId, scenario: ScenarioId): Proto
             return found ? { ok: true, data: found } : fail('not_found', 'El proyecto no existe.')
           },
           { detail: true }
+        ),
+      create: (input) =>
+        call(
+          'projects:create',
+          createProjectInput,
+          input,
+          (project) => {
+            const client = clients.find((candidate) => candidate.id === project.clientId)
+
+            if (!client) {
+              return invalidField('clientId', 'Elige un cliente válido.')
+            }
+
+            const dates = checkDates(project.startDate, project.endDate)
+
+            if (dates) {
+              return dates
+            }
+
+            const now = new Date().toISOString()
+            const created: ProjectDetail = {
+              id: `project-${String(nextProject++).padStart(3, '0')}`,
+              name: project.name,
+              client: { id: client.id, name: client.name },
+              address: project.address,
+              description: project.description ?? null,
+              status: project.status,
+              startDate: project.startDate ?? null,
+              endDate: project.endDate ?? null,
+              createdBy: { id: signedIn?.user.id ?? '', name: signedIn?.user.name ?? '' },
+              createdAt: now,
+              updatedAt: now
+            }
+
+            projects.push(created)
+
+            return { ok: true, data: created }
+          },
+          { write: true }
+        ),
+      update: (input) =>
+        call(
+          'projects:update',
+          updateProjectInput,
+          input,
+          ({ id, status, ...changes }) => {
+            const current = projects.find((project) => project.id === id)
+
+            if (!current || lostToArchive(id)) {
+              return fail('not_found', 'El proyecto no existe.')
+            }
+
+            // The same status again is no change at all.
+            const nextStatus = status === current.status ? undefined : status
+
+            if (nextStatus !== undefined && !NEXT_STATUSES[current.status].includes(nextStatus)) {
+              return fail(
+                'conflict',
+                `Un proyecto ${STATUS_NAMES[current.status]} no puede pasar a ${STATUS_NAMES[nextStatus]}.`,
+                { reason: 'invalid_status_transition' }
+              )
+            }
+
+            const client =
+              changes.clientId === undefined
+                ? current.client
+                : clients.find((candidate) => candidate.id === changes.clientId)
+
+            if (!client) {
+              return invalidField('clientId', 'Elige un cliente válido.')
+            }
+
+            const dates = checkDates(
+              changes.startDate === undefined ? current.startDate : changes.startDate,
+              changes.endDate === undefined ? current.endDate : changes.endDate
+            )
+
+            if (dates) {
+              return dates
+            }
+
+            Object.assign(current, {
+              client: { id: client.id, name: client.name },
+              ...(changes.name !== undefined && { name: changes.name }),
+              ...(changes.address !== undefined && { address: changes.address }),
+              ...(changes.description !== undefined && { description: changes.description }),
+              ...(changes.startDate !== undefined && { startDate: changes.startDate }),
+              ...(changes.endDate !== undefined && { endDate: changes.endDate }),
+              ...(nextStatus !== undefined && { status: nextStatus }),
+              updatedAt: new Date().toISOString()
+            })
+
+            return { ok: true, data: { ...current } }
+          },
+          { write: true }
+        ),
+      // Deleting a Project means archiving it: it just stops existing for the app.
+      delete: (input) =>
+        call(
+          'projects:delete',
+          projectIdInput,
+          input,
+          ({ id }) => {
+            const index = projects.findIndex((project) => project.id === id)
+
+            if (index === -1 || lostToArchive(id)) {
+              return fail('not_found', 'El proyecto no existe.')
+            }
+
+            projects.splice(index, 1)
+
+            return { ok: true, data: undefined }
+          },
+          { write: true }
         )
     }
   }
