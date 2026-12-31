@@ -1,6 +1,6 @@
 # PROTOTYPE (#26): estructura de la app, lista y detalle de proyectos
 
-Código desechable. Vive en la rama `prototype/26-app-shell-projects` y no llega a `main`.
+Código desechable. Vive en la rama compartida `prototype/26-app-shell-projects`, que no llega a `main`. Elección del paso 1: tag `proto/26-A`. Proceso: `docs/design/prototype-process.md`.
 
 ```bash
 npm run prototype   # solo el renderer, en el navegador; no necesita PostgreSQL ni .env
