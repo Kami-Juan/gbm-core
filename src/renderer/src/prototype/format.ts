@@ -1,4 +1,4 @@
-// PROTOTYPE (#26). Throwaway.
+// PROTOTYPE (#26, #27). Throwaway.
 import type { ProjectStatus } from '@shared/contracts/projects.contract'
 import {
   Building2,
@@ -37,18 +37,9 @@ export const MODULE_ICONS: Record<ModuleId, typeof Users> = {
   roles: ShieldCheck
 }
 
-export const VARIANTS = {
-  A: 'Marco y página',
-  B: 'Lista y detalle a la vista',
-  C: 'Barra superior y panel'
-} as const
+export const THEMES = { light: 'Claro', dark: 'Oscuro' } as const
 
-export type VariantId = keyof typeof VARIANTS
-
-// Variant A only: the content sheet inside the navy frame.
-export const TONES = { light: 'Contenido claro', dark: 'Contenido oscuro' } as const
-
-export type ToneId = keyof typeof TONES
+export type ThemeId = keyof typeof THEMES
 
 const dateFormat = new Intl.DateTimeFormat('es-MX', {
   day: '2-digit',

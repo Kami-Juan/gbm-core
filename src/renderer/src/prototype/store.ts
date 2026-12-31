@@ -1,5 +1,5 @@
-// PROTOTYPE (#26): the state the three variants share, so the same filtered list and the
-// same Project can be compared across them. Layout is each variant's own. Throwaway.
+// PROTOTYPE (#26, #27): the state the screens share: the signed-in User, the route and the
+// list filters. Throwaway.
 import type { SessionUser } from '@shared/contracts/auth.contract'
 import type { Envelope, Err } from '@shared/contracts/common.contract'
 import type { ProjectStatus } from '@shared/contracts/projects.contract'
@@ -7,6 +7,7 @@ import type { Permission } from '@shared/permissions'
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 
 import type { ProtoApi } from './fake-api'
+import type { ThemeId } from './format'
 
 export type ModuleId = 'projects' | 'clients' | 'users' | 'roles'
 
@@ -26,6 +27,8 @@ export type ListState = {
   page: number
 }
 
+export const INITIAL_ROUTE: Route = { module: 'projects', projectId: null }
+
 export const INITIAL_LIST: ListState = {
   search: '',
   status: null,
@@ -44,11 +47,24 @@ export type Proto = {
   // Any change other than the page goes back to page 1.
   setList: (changes: Partial<ListState>) => void
   notify: (message: string) => void
+  theme: ThemeId
+  setTheme: (theme: ThemeId) => void
+  // Asks the main process to forget the session, then goes to sign-in.
+  signOut: () => Promise<void>
+  // Reads the session again, e.g. after changing the password.
+  reload: () => Promise<void>
+  // A failed call that says the session is no longer what the screen thought.
+  onSessionError: (error: Err['error']) => void
 }
 
 export const ProtoContext = createContext<Proto | null>(null)
 
-export const ForbiddenContext = createContext<() => void>(() => {})
+export const SessionErrorContext = createContext<(error: Err['error']) => void>(() => {})
+
+// The two errors the shell answers by reloading the session instead of showing them.
+export function isSessionError(error: Err['error'] | undefined): boolean {
+  return error?.code === 'forbidden' || error?.code === 'unauthorized'
+}
 
 export function useProto(): Proto {
   const proto = useContext(ProtoContext)
@@ -90,7 +106,7 @@ function useQuery<T>(
   load: (() => Promise<Envelope<T>>) | null,
   { keepPrevious = false } = {}
 ): Query<T> {
-  const onForbidden = useContext(ForbiddenContext)
+  const onSessionError = useContext(SessionErrorContext)
   const [settled, setSettled] = useState<Settled<T> | null>(null)
   const [attempt, setAttempt] = useState(0)
 
@@ -108,15 +124,15 @@ function useQuery<T>(
 
       setSettled({ load, attempt, result })
 
-      if (!result.ok && result.error.code === 'forbidden') {
-        onForbidden()
+      if (!result.ok && isSessionError(result.error)) {
+        onSessionError(result.error)
       }
     })
 
     return () => {
       current = false
     }
-  }, [load, attempt, onForbidden])
+  }, [load, attempt, onSessionError])
 
   const fresh = settled !== null && settled.load === load && settled.attempt === attempt
   const result = fresh || (keepPrevious && settled?.result.ok) ? settled?.result : undefined

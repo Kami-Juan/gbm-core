@@ -1,65 +1,37 @@
-// PROTOTYPE (#26): the floating bar that switches variant, persona, scenario and, in A, the
-// content tone. It inverts against the page, so it is not read as part of the design.
-import { ChevronLeft, ChevronRight, FlaskConical, Minus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+// PROTOTYPE (#26, #27): the floating bar that switches persona and scenario and ends the
+// session on demand. It inverts against the page, so it is not read as part of the design.
+import { FlaskConical, Minus, TimerOff } from 'lucide-react'
+import { useState } from 'react'
 
 import { cn } from '@/lib/utils'
 
 import { type ScenarioId, SCENARIOS } from './fake-api'
 import { type PersonaId, PERSONAS } from './fake-data'
-import { type ToneId, TONES, type VariantId, VARIANTS } from './format'
-
-export type Selection = {
-  variant: VariantId
-  persona: PersonaId
-  scenario: ScenarioId
-  tone: ToneId
-}
-
-const VARIANT_IDS = Object.keys(VARIANTS) as VariantId[]
-
-// Arrow keys belong to these when they have the focus.
-const OWNS_ARROWS =
-  'input, textarea, select, [contenteditable], [role=listbox], [role=menu], [role=combobox], ul'
+import type { ThemeId } from './format'
 
 const buttonClass =
-  'flex size-7 cursor-pointer items-center justify-center rounded-full hover:bg-slate-500/30'
+  'flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 hover:bg-slate-500/30 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
 
 const selectClass = 'h-7 cursor-pointer rounded-md border border-slate-500/50 bg-inherit px-1.5'
 
 export function PrototypeBar({
-  selection,
-  onChange
+  persona,
+  scenario,
+  theme,
+  signedIn,
+  onChange,
+  onEndSession
 }: {
-  selection: Selection
-  onChange: (changes: Partial<Selection>) => void
+  persona: PersonaId
+  scenario: ScenarioId
+  theme: ThemeId
+  signedIn: boolean
+  onChange: (changes: { persona?: PersonaId; scenario?: ScenarioId }) => void
+  onEndSession: () => void
 }) {
   const [open, setOpen] = useState(true)
-  const { variant, persona, scenario, tone } = selection
-  const onLightPage = variant === 'A' && tone === 'light'
-
-  function step(offset: number) {
-    const next = VARIANT_IDS.indexOf(variant) + offset + VARIANT_IDS.length
-    onChange({ variant: VARIANT_IDS[next % VARIANT_IDS.length] as VariantId })
-  }
-
-  useEffect(() => {
-    function cycle(event: KeyboardEvent) {
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
-        return
-      }
-
-      if (event.defaultPrevented || (event.target as Element).closest(OWNS_ARROWS)) {
-        return
-      }
-
-      step(event.key === 'ArrowRight' ? 1 : -1)
-    }
-
-    window.addEventListener('keydown', cycle)
-
-    return () => window.removeEventListener('keydown', cycle)
-  })
+  // Signed out, the page behind the bar is the dark frame in both themes.
+  const onLightPage = theme === 'light' && signedIn
 
   return (
     // Radix switches pointer events off on the body while a menu is open.
@@ -82,26 +54,6 @@ export function PrototypeBar({
         </button>
       ) : (
         <>
-          <button
-            aria-label="Variante anterior"
-            className={buttonClass}
-            onClick={() => step(-1)}
-            type="button"
-          >
-            <ChevronLeft aria-hidden="true" className="size-4" />
-          </button>
-          <span className="min-w-48 text-center font-semibold" role="status">
-            {variant} · {VARIANTS[variant]}
-          </span>
-          <button
-            aria-label="Variante siguiente"
-            className={buttonClass}
-            onClick={() => step(1)}
-            type="button"
-          >
-            <ChevronRight aria-hidden="true" className="size-4" />
-          </button>
-          <span aria-hidden="true" className="h-5 w-px bg-slate-300" />
           <select
             aria-label="Persona"
             className={selectClass}
@@ -126,20 +78,17 @@ export function PrototypeBar({
               </option>
             ))}
           </select>
-          {variant === 'A' && (
-            <select
-              aria-label="Tono del contenido"
-              className={selectClass}
-              onChange={(event) => onChange({ tone: event.target.value as ToneId })}
-              value={tone}
-            >
-              {Object.entries(TONES).map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          )}
+          <span aria-hidden="true" className="h-5 w-px bg-slate-500/40" />
+          <button
+            className={buttonClass}
+            disabled={!signedIn}
+            onClick={onEndSession}
+            title="La sesión termina en el servidor; la pantalla lo descubre al preguntar."
+            type="button"
+          >
+            <TimerOff aria-hidden="true" className="size-4" />
+            Terminar sesión
+          </button>
           <button
             aria-label="Ocultar barra del prototipo"
             className={buttonClass}

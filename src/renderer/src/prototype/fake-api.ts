@@ -1,7 +1,9 @@
-// PROTOTYPE (#26): in-memory stand-in for `window.api`, which contextBridge makes
-// read-only. Validates with the real contracts and copies the service rules. Reads only:
-// writes are prototyped in #28. Throwaway.
+// PROTOTYPE (#26, #27): in-memory stand-in for `window.api`, which contextBridge makes
+// read-only. Validates with the real contracts and copies the service rules. Session rules
+// come from auth.procedures.ts and auth.guard.ts; Project writes are prototyped in #28.
+// Throwaway.
 import type { PreloadApi } from '@shared/api'
+import { changePasswordInput, type SessionUser, signInInput } from '@shared/contracts/auth.contract'
 import { listClientsQuery } from '@shared/contracts/clients.contract'
 import type { Envelope, Paginated } from '@shared/contracts/common.contract'
 import {
@@ -16,10 +18,21 @@ import type { ErrorCode } from '@shared/errors'
 import type { Permission } from '@shared/permissions'
 import { z } from 'zod'
 
-import { FAKE_CLIENTS, FAKE_PROJECTS, type PersonaId, PERSONAS } from './fake-data'
+import {
+  DEACTIVATED_USERNAME,
+  DEMO_PASSWORD,
+  FAKE_CLIENTS,
+  FAKE_PROJECTS,
+  type PersonaId,
+  PERSONAS
+} from './fake-data'
 
 export const SCENARIOS = {
   normal: 'Normal',
+  'signed-out': 'Sin sesión',
+  'wrong-credentials': 'Credenciales inválidas',
+  'pending-password': 'Cambio de contraseña pendiente',
+  'session-ended': 'Sesión terminada',
   loading: 'Cargando',
   empty: 'Lista vacía',
   'no-results': 'Sin resultados',
@@ -31,6 +44,13 @@ export const SCENARIOS = {
 } as const
 
 export type ScenarioId = keyof typeof SCENARIOS
+
+// These start at the sign-in screen; the rest start signed in as the persona.
+const STARTS_SIGNED_OUT: readonly ScenarioId[] = [
+  'signed-out',
+  'wrong-credentials',
+  'pending-password'
+]
 
 // Copied from projects.service.ts.
 export const NEXT_STATUSES: Record<ProjectStatus, readonly ProjectStatus[]> = {
@@ -45,7 +65,9 @@ export const NEXT_STATUSES: Record<ProjectStatus, readonly ProjectStatus[]> = {
 type ProtoProjectSummary = ProjectSummary & { address: string }
 
 export type ProtoApi = {
-  auth: Pick<PreloadApi['auth'], 'getSession'>
+  auth: PreloadApi['auth']
+  // What the prototype bar can do to the fake main process.
+  proto: { endSession: () => void }
   clients: Pick<PreloadApi['clients'], 'list'>
   projects: {
     list: (input: ListProjectsInput) => Promise<Envelope<Paginated<ProtoProjectSummary>>>
@@ -57,16 +79,31 @@ const LATENCY_MS = 220
 
 const collator = new Intl.Collator('und')
 
-function fail(code: ErrorCode, message: string, details?: unknown): Envelope<never> {
+function fail(
+  code: ErrorCode,
+  message: string,
+  { details, reason }: { details?: unknown; reason?: string } = {}
+): Envelope<never> {
   return {
     ok: false,
     error: {
       code,
+      reason,
       message,
       details,
       requestId: code === 'internal_error' ? '019b7f2a-4c1e-7d3a-9a51-6f0e2b8c4d17' : undefined
     }
   }
+}
+
+function invalidField(field: string, message: string): Envelope<never> {
+  return fail('validation_error', message, { details: { fields: { [field]: [message] } } })
+}
+
+function invalidInput(error: z.ZodError): Envelope<never> {
+  return fail('validation_error', 'Los datos enviados no son válidos.', {
+    details: { fields: z.flattenError(error).fieldErrors }
+  })
 }
 
 function later<T>(value: T): Promise<T> {
@@ -93,12 +130,47 @@ function matches(search: string | undefined, ...values: (string | null)[]): bool
   return values.some((value) => value?.toLowerCase().includes(needle))
 }
 
+type Account = {
+  user: SessionUser
+  password: string
+  active: boolean
+}
+
 export function createFakeApi(personaId: PersonaId, scenario: ScenarioId): ProtoApi {
-  const user = PERSONAS[personaId].user
   // `forbidden` plays a Role that lost its Permissions while the app was open.
   let revoked = false
+  // `session-ended` plays a session that dies before the first data call, once.
+  let expiryPending = scenario === 'session-ended'
 
   const projects = scenario === 'empty' ? [] : FAKE_PROJECTS
+
+  const accounts = new Map<string, Account>(
+    [
+      ...Object.values(PERSONAS).map(({ user }) => ({ user, active: true })),
+      {
+        user: { ...PERSONAS.lectura.user, id: 'u-baja', username: DEACTIVATED_USERNAME },
+        active: false
+      }
+    ].map(({ user, active }) => [user.username, { user, active, password: DEMO_PASSWORD }])
+  )
+  const persona = accounts.get(PERSONAS[personaId].user.username) as Account
+
+  // The pending change is a property of the persona's account, as after a Password Reset.
+  if (scenario === 'pending-password') {
+    persona.user = { ...persona.user, mustChangePassword: true }
+  }
+
+  // The token lives in the main process; here only who it belongs to.
+  let signedIn: Account | null = STARTS_SIGNED_OUT.includes(scenario) ? null : persona
+
+  function currentUser(): SessionUser | null {
+    if (!signedIn) {
+      return null
+    }
+
+    // The renderer re-reads Permissions on each session load.
+    return revoked ? { ...signedIn.user, permissions: [], isAdmin: false } : signedIn.user
+  }
 
   function call<TInput, TData>(
     permission: Permission,
@@ -110,9 +182,23 @@ export function createFakeApi(personaId: PersonaId, scenario: ScenarioId): Proto
     const parsed = schema.safeParse(rawInput)
 
     if (!parsed.success) {
+      return later(invalidInput(parsed.error))
+    }
+
+    // auth.guard.ts: no session, then a pending password change, then Permissions.
+    if (expiryPending) {
+      expiryPending = false
+      signedIn = null
+    }
+
+    if (!signedIn) {
+      return later(fail('unauthorized', 'Inicia sesión para continuar.'))
+    }
+
+    if (signedIn.user.mustChangePassword) {
       return later(
-        fail('validation_error', 'Los datos enviados no son válidos.', {
-          fields: z.flattenError(parsed.error).fieldErrors
+        fail('forbidden', 'Debes cambiar tu contraseña para continuar.', {
+          reason: 'password_change_required'
         })
       )
     }
@@ -121,7 +207,7 @@ export function createFakeApi(personaId: PersonaId, scenario: ScenarioId): Proto
       revoked = true
     }
 
-    if (revoked || !user.permissions.includes(permission)) {
+    if (revoked || !signedIn.user.permissions.includes(permission)) {
       return later(fail('forbidden', 'No tienes permiso para esta operación.'))
     }
 
@@ -137,12 +223,78 @@ export function createFakeApi(personaId: PersonaId, scenario: ScenarioId): Proto
   }
 
   return {
+    proto: {
+      endSession: () => {
+        signedIn = null
+      }
+    },
     auth: {
-      getSession: () =>
-        Promise.resolve({
-          ok: true,
-          data: revoked ? { ...user, permissions: [], isAdmin: false } : user
-        })
+      signIn: (input) => {
+        const parsed = signInInput.safeParse(input)
+
+        if (!parsed.success) {
+          return later(invalidInput(parsed.error))
+        }
+
+        if (scenario === 'error') {
+          return later(fail('internal_error', 'Ocurrió un error inesperado.'))
+        }
+
+        // Unknown user, wrong password or deactivated User: the caller cannot tell which.
+        const account =
+          scenario === 'wrong-credentials'
+            ? undefined
+            : accounts.get(parsed.data.username.toLowerCase())
+
+        if (!account?.active || account.password !== parsed.data.password) {
+          return later(
+            fail('unauthorized', 'Usuario o contraseña incorrectos.', {
+              reason: 'invalid_credentials'
+            })
+          )
+        }
+
+        signedIn = account
+
+        return later({ ok: true, data: account.user })
+      },
+      // Like the real one, it never fails: a dead session is just no session.
+      getSession: () => Promise.resolve({ ok: true, data: currentUser() }),
+      signOut: () => {
+        if (!signedIn) {
+          return later(fail('unauthorized', 'Inicia sesión para continuar.'))
+        }
+
+        signedIn = null
+
+        return later({ ok: true, data: undefined })
+      },
+      changePassword: (input) => {
+        const parsed = changePasswordInput.safeParse(input)
+
+        if (!parsed.success) {
+          return later(invalidInput(parsed.error))
+        }
+
+        // Allowed with a pending password change: it is the way out of it.
+        if (!signedIn) {
+          return later(fail('unauthorized', 'Inicia sesión para continuar.'))
+        }
+
+        if (scenario === 'error') {
+          return later(fail('internal_error', 'Ocurrió un error inesperado.'))
+        }
+
+        if (parsed.data.currentPassword !== signedIn.password) {
+          return later(invalidField('currentPassword', 'La contraseña actual no es correcta.'))
+        }
+
+        // The real one also revokes every other session; there is only one here.
+        signedIn.password = parsed.data.newPassword
+        signedIn.user = { ...signedIn.user, mustChangePassword: false }
+
+        return later({ ok: true, data: undefined })
+      }
     },
     clients: {
       list: (input) =>

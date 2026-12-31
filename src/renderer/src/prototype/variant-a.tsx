@@ -1,4 +1,4 @@
-// PROTOTYPE (#26). Variant A, refined: sidebar and header are one frame, the content
+// PROTOTYPE (#26, #27). Variant A, refined: sidebar and header are one frame, the content
 // is a rounded sheet inside it, and the detail is its own page.
 import type { SessionUser } from '@shared/contracts/auth.contract'
 import { PROJECT_STATUSES, type ProjectStatus } from '@shared/contracts/projects.contract'
@@ -58,9 +58,9 @@ import {
 } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 
+import { AccountMenu } from './account-menu'
 import { formatDate, MODULE_ICONS, MODULE_LABELS, STATUS_LABELS, statusSteps } from './format'
 import {
-  AccountMenu,
   ClientName,
   ErrorMessage,
   Initials,
@@ -73,6 +73,7 @@ import {
 } from './parts'
 import {
   can,
+  isSessionError,
   type ModuleId,
   roleLabel,
   type SortField,
@@ -527,7 +528,7 @@ function Detail({ query }: { query: ReturnType<typeof useProject> }) {
   const { session, navigate, notify } = useProto()
   const { data: project, error, retry } = query
 
-  if (error && error.code !== 'forbidden') {
+  if (error && !isSessionError(error)) {
     return error.code === 'not_found' ? (
       <NotFoundMessage back={() => navigate({ projectId: null })} />
     ) : (

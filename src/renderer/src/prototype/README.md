@@ -1,4 +1,4 @@
-# PROTOTYPE (#26): estructura de la app, lista y detalle de proyectos
+# PROTOTYPE (#26, #27): estructura de la app y sesión
 
 Código desechable. Vive en la rama compartida `prototype/26-app-shell-projects`, que no llega a `main`. Elección del paso 1: tag `proto/26-A`. Proceso: `docs/design/prototype-process.md`.
 
@@ -7,20 +7,31 @@ npm run prototype   # solo el renderer, en el navegador; no necesita PostgreSQL 
 npm run dev         # el mismo prototipo dentro de Electron, a 1200×800
 ```
 
-La barra flotante cambia de variante (también con ← y →), persona y escenario. La URL los
-guarda: `?variant=B&persona=lectura&scenario=empty`.
+La barra flotante cambia persona y escenario y puede terminar la sesión en cualquier momento. La URL los guarda: `?persona=lectura&scenario=empty&theme=dark`.
 
-| Variante | Estructura                                                                   |
-| -------- | ---------------------------------------------------------------------------- |
-| A        | Barra lateral y cabecera en un solo marco, contenido redondeado, página      |
-| B        | Riel de iconos, lista de dos líneas y detalle siempre a la vista             |
-| C        | Módulos arriba, status como pestañas, tabla ancha y detalle en panel lateral |
+## Paso 2 (#27): inicio de sesión y cuenta
 
-A está refinada con la referencia del mantenedor: Figtree, azul `#3b82f6` y filtros en
-píldora. `?tone=dark` deja el contenido oscuro, con el marco en verde petróleo; el claro contradice el §5 del diseño hasta
-que se decida.
+Construido sobre la variante A (las variantes B y C del paso 1 se quitaron; siguen en el tag `proto/26-A`).
 
-No hay escrituras: crear, editar, archivar y cambiar el status muestran un aviso (#28).
+| Escenario                      | Qué fuerza                                                                            |
+| ------------------------------ | ------------------------------------------------------------------------------------- |
+| Sin sesión                     | Empieza en el inicio de sesión                                                        |
+| Credenciales inválidas         | Todo intento falla con «Usuario o contraseña incorrectos.»                            |
+| Cambio de contraseña pendiente | La cuenta de la persona entra con cambio obligatorio (como tras un Password Reset)    |
+| Sesión terminada               | La sesión muere antes de la primera consulta; vuelve a entrar con «Tu sesión terminó» |
 
-`ProjectSummary.address` se simula: es un cambio de backend aceptado que el contrato aún no
-tiene.
+- **Cuentas:** el usuario de cada persona (`admin`, `mrivas`, …) con la contraseña `demo1234`; `baja` es un User desactivado y recibe el mismo error que una contraseña mala. La pantalla ofrece botones para rellenarlas.
+- **Terminar sesión** (barra): la sesión muere en el «servidor»; la pantalla lo descubre en su siguiente consulta, como en la app real. El mismo User vuelve donde estaba (ruta, filtros); otro empieza en Projects. Cerrar sesión desde el menú siempre deja la siguiente entrada en Projects.
+- **Tema:** se elige en el menú de cuenta (claro por defecto), se guarda en `localStorage` por equipo y el inicio de sesión lo sigue. `?theme=` lo fuerza.
+- **Cambiar contraseña:** diálogo del menú de cuenta y pantalla obligatoria comparten formulario. Valida con `changePasswordInput`; la contraseña actual errónea se marca junto al campo.
+
+## Reglas copiadas
+
+- `fake-api.ts` replica `auth.procedures.ts` y `auth.guard.ts`: sin sesión → `unauthorized`; con cambio pendiente → `forbidden` con `password_change_required`; solo `get-session`, `change-password` y `sign-out` pasan.
+- `ProjectSummary.address` se simula: es un cambio de backend aceptado que el contrato aún no tiene.
+- No hay escrituras de Projects: crear, editar, archivar y cambiar el status muestran un aviso (#28).
+
+## No prototipado
+
+- Confirmación al cerrar el diálogo de contraseña con datos escritos.
+- Segundo campo de «repetir contraseña»: el contrato no lo tiene; se cambió por el botón de mostrar contraseña.

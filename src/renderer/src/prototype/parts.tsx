@@ -1,15 +1,14 @@
-// PROTOTYPE (#26): small pieces the variants share. Layouts stay in each variant.
+// PROTOTYPE (#26, #27): small pieces the screens share.
 import type { Err } from '@shared/contracts/common.contract'
-import { PROJECT_STATUSES, type ProjectStatus } from '@shared/contracts/projects.contract'
+import type { ProjectStatus } from '@shared/contracts/projects.contract'
 import {
   Ban,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
   Inbox,
-  KeyRound,
+  Info,
   Lock,
-  LogOut,
   Search,
   SearchX,
   type Users,
@@ -19,26 +18,11 @@ import type { ReactElement, ReactNode } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger
-} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 
 import { MODULE_ICONS, MODULE_LABELS, STATUS_LABELS } from './format'
-import { can, type ModuleId, roleLabel, useClientOptions, useProto } from './store'
+import { can, isSessionError, type ModuleId, useProto } from './store'
 
 const STATUS_STYLES: Record<ProjectStatus, string> = {
   draft: 'border-status-neutral/30 bg-status-neutral/15 text-status-neutral',
@@ -57,7 +41,7 @@ export function StatusBadge({ status }: { status: ProjectStatus }) {
   )
 }
 
-export function Message({
+function Message({
   icon: Icon,
   title,
   children,
@@ -82,6 +66,40 @@ export function Message({
       <p className="text-base font-medium">{title}</p>
       {children && <div className="max-w-sm text-sm text-muted-foreground">{children}</div>}
       {action}
+    </div>
+  )
+}
+
+// A notice inside a form or card: it says what happened and what to do, in two lines.
+export function InlineAlert({
+  tone,
+  title,
+  children
+}: {
+  tone: 'error' | 'info'
+  title: string
+  children?: ReactNode
+}) {
+  const Icon = tone === 'error' ? CircleAlert : Info
+
+  return (
+    <div
+      className={cn(
+        'flex gap-3 rounded-xl border px-4 py-3 text-sm',
+        tone === 'error' ? 'border-error/30 bg-error/10' : 'border-primary/30 bg-primary/10'
+      )}
+      role={tone === 'error' ? 'alert' : 'status'}
+    >
+      <Icon
+        aria-hidden="true"
+        className={cn('mt-0.5 size-4 shrink-0', tone === 'error' ? 'text-error' : 'text-link')}
+      />
+      <div className="min-w-0 space-y-1">
+        <p className={cn('font-semibold', tone === 'error' ? 'text-error' : 'text-foreground')}>
+          {title}
+        </p>
+        {children && <div className="text-muted-foreground">{children}</div>}
+      </div>
     </div>
   )
 }
@@ -143,7 +161,7 @@ export function ListFallback({
 
   if (query.error) {
     // The session reload that follows takes this screen away.
-    return query.error.code === 'forbidden' ? (
+    return isSessionError(query.error) ? (
       skeleton
     ) : (
       <ErrorMessage error={query.error} retry={query.retry} />
@@ -243,60 +261,6 @@ export function SearchInput({
   )
 }
 
-export function StatusFilter({ className, short }: { className?: string; short?: boolean }) {
-  const { list, setList } = useProto()
-
-  return (
-    <Select
-      onValueChange={(value) =>
-        setList({ status: value === 'all' ? null : (value as ProjectStatus) })
-      }
-      value={list.status ?? 'all'}
-    >
-      <SelectTrigger aria-label="Filtrar por status" className={className}>
-        <SelectValue>{short && !list.status ? 'Status: todos' : undefined}</SelectValue>
-      </SelectTrigger>
-      <SelectContent position="popper">
-        <SelectItem value="all">Todos los status</SelectItem>
-        {PROJECT_STATUSES.map((status) => (
-          <SelectItem key={status} value={status}>
-            {STATUS_LABELS[status]}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  )
-}
-
-// Absent without `clients:read`.
-export function ClientFilter({ className, short }: { className?: string; short?: boolean }) {
-  const { session, list, setList } = useProto()
-  const clients = useClientOptions()
-
-  if (!can(session, 'clients:read')) {
-    return null
-  }
-
-  return (
-    <Select
-      onValueChange={(value) => setList({ clientId: value === 'all' ? null : value })}
-      value={list.clientId ?? 'all'}
-    >
-      <SelectTrigger aria-label="Filtrar por cliente" className={className}>
-        <SelectValue>{short && !list.clientId ? 'Cliente: todos' : undefined}</SelectValue>
-      </SelectTrigger>
-      <SelectContent position="popper">
-        <SelectItem value="all">Todos los clientes</SelectItem>
-        {clients.map((client) => (
-          <SelectItem key={client.id} value={client.id}>
-            {client.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  )
-}
-
 export function Pager({
   data
 }: {
@@ -353,37 +317,6 @@ export function Initials({ name, className }: { name: string; className?: string
         .map((word) => word[0])
         .join('')}
     </span>
-  )
-}
-
-export function AccountMenu({
-  trigger,
-  side = 'bottom'
-}: {
-  trigger: ReactElement
-  side?: 'top' | 'right' | 'bottom'
-}) {
-  const { session, notify } = useProto()
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60" side={side}>
-        <DropdownMenuLabel>
-          <p className="truncate">{session.name}</p>
-          <p className="truncate text-xs font-normal text-muted-foreground">{roleLabel(session)}</p>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => notify('La cuenta se prototipa en el paso 2 (#27).')}>
-          <KeyRound aria-hidden="true" />
-          Cambiar contraseña
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => notify('La cuenta se prototipa en el paso 2 (#27).')}>
-          <LogOut aria-hidden="true" />
-          Cerrar sesión
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
   )
 }
 

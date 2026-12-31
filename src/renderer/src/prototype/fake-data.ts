@@ -1,4 +1,4 @@
-// PROTOTYPE (#26): made-up Clients, Projects and personas. Throwaway.
+// PROTOTYPE (#26, #27): made-up Clients, Projects, personas and sign-in accounts. Throwaway.
 import type { SessionUser } from '@shared/contracts/auth.contract'
 import type { ProjectStatus } from '@shared/contracts/projects.contract'
 import { type Permission, PERMISSIONS } from '@shared/permissions'
@@ -52,6 +52,18 @@ export const PERSONAS: Record<PersonaId, { label: string; user: SessionUser }> =
     user: persona('nuevo', 'Diego Herrera', 'Pendiente', [])
   }
 }
+
+// Every account starts with this password.
+export const DEMO_PASSWORD = 'demo1234'
+
+// Not a persona: a deactivated User cannot sign in, and is told the same as a wrong password.
+export const DEACTIVATED_USERNAME = 'baja'
+
+// What the sign-in screen offers to fill in. Prototype only.
+export const DEMO_ACCOUNTS = [
+  ...Object.values(PERSONAS).map(({ label, user }) => ({ username: user.username, label })),
+  { username: DEACTIVATED_USERNAME, label: 'Usuario desactivado' }
+]
 
 const CLIENT_NAMES = [
   'Grupo Almendros',
