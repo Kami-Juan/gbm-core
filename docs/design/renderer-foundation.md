@@ -2,7 +2,7 @@
 
 **Estado:** acordado
 **Fecha:** 2026-12-28
-**Actualizado:** 2026-12-30, con el prototipo A elegido en #26
+**Actualizado:** 2026-12-30, con el prototipo A elegido en #26 y la sesión y cuenta de #27
 **Alcance:** pantallas, navegación y permisos en la interfaz. El backend (`backend-foundation.md`) es la fuente de verdad de lo que el software puede hacer.
 
 ---
@@ -86,10 +86,10 @@ Cada pantalla cubre además carga, lista vacía y búsqueda sin resultados.
 
 ### 4.1 Sesión
 
-- **Inicio de sesión:** username y contraseña. Un User desactivado recibe el mismo «Usuario o contraseña incorrectos» que cualquier credencial inválida.
-- **Cambio obligatorio:** pide otra vez la contraseña temporal y una nueva. Solo permite cambiarla o cerrar sesión.
-- **Sesión terminada:** lleva al inicio de sesión y se pierde lo no guardado. El mismo User vuelve a la pantalla donde estaba; otro User empieza en Projects.
-- **Menú de cuenta:** Display Name y Role, «Cambiar contraseña», el tema (claro u oscuro) y «Cerrar sesión». Cambiar la contraseña cierra las demás sesiones del User.
+- **Inicio de sesión:** username y contraseña. Un User desactivado recibe el mismo «Usuario o contraseña incorrectos» que cualquier credencial inválida. Tras un error de credenciales se conserva el username, se vacía la contraseña y el foco vuelve a ella. Ante un `internal_error` el botón pasa a «Reintentar».
+- **Cambio obligatorio:** pide otra vez la contraseña temporal y una nueva, sin campo de confirmación: cada contraseña lleva un botón para mostrarla. Solo permite cambiarla o cerrar sesión. Al terminar abre Projects.
+- **Sesión terminada:** lleva al inicio de sesión con «Tu sesión terminó» y se pierde lo no guardado. El mismo User vuelve a la pantalla donde estaba, con su búsqueda y filtros; otro User empieza en Projects. Cerrar sesión desde el menú también deja la siguiente entrada en Projects.
+- **Menú de cuenta:** Display Name y Role, «Cambiar contraseña» (un diálogo), el tema (claro u oscuro) y «Cerrar sesión». Cambiar la contraseña cierra las demás sesiones del User.
 
 ### 4.2 Projects
 
@@ -211,16 +211,28 @@ Marco:
 - Claro y oscuro. Claro por defecto. Se elige en el menú de cuenta.
 - La preferencia se guarda por equipo, no por User, y no toca el backend. No se sigue el tema del sistema operativo.
 - El fondo de la ventana es el del marco claro (`#09255B`), para no destellar en blanco en ningún tema.
-- El selector no se prototipó en #26; se prototipa con el menú de cuenta en #27.
+- **Selector:** en el menú de cuenta, bajo «Tema», dos opciones con icono (Claro, Oscuro). Elegir una cambia la interfaz al instante y deja el menú abierto, para ver el efecto.
+- **Inicio de sesión:** sigue el tema. El marco (azul marino o verde petróleo) ocupa toda la ventana y la tarjeta usa las superficies del tema.
 
 - **Ventana:** 1200×800, mínimo 960×640.
 - **Contraste conocido:** el texto blanco sobre `#3B82F6` queda en 3.7:1. Aceptado al elegir A.
 
 ---
 
+### 5.6 Sesión y cuenta
+
+Prototipo «Sesión y cuenta», elegido en #27 (`proto/27-A`).
+
+- **Pantallas de sesión** (inicio de sesión y cambio obligatorio): el marco con su resplandor y su textura ocupa toda la ventana. Arriba la marca (cuadro de 36px y «GBM Core») y debajo una tarjeta de 384px de ancho, 16px de esquina, 28px de margen interior y sombra marcada, centrada con su borde superior al 12% de la altura.
+- **Contenido de la tarjeta:** título de 28px en negrita, una línea de texto secundario, campos de 44px con esquina de 12px, y el único botón primario de 48px a todo el ancho y esquina de 16px. En el cambio obligatorio, «Cerrar sesión» va debajo como botón de texto.
+- **Avisos:** «Tu sesión terminó» es un aviso informativo (azul) sobre los campos. Un error de credenciales o de servidor es un aviso rojo con el mensaje; el de servidor añade la referencia (`requestId`). Un error de campo va debajo del campo, en rojo, y el formulario conserva lo escrito.
+- **Menú de cuenta:** 256px de ancho, esquina de 16px. Sus opciones miden 40px.
+- **Diálogo «Cambiar contraseña»:** hasta 448px, esquina de 16px, con «Cancelar» y el botón primario a la derecha.
+- **Contraseñas:** de 8 a 128 caracteres y distinta de la actual; una contraseña actual errónea se marca junto al campo.
+
 ## 6. Prototipos
 
-El paso 1 está hecho: gana la variante A. Cada paso se prototipa en la rama compartida, el usuario elige y después se escribe el código real en su propio ticket. El proceso completo está en `docs/design/prototype-process.md`.
+Los pasos 1 y 2 están hechos: en el 1 gana la variante A y el 2 tiene una sola versión. Cada paso se prototipa en la rama compartida, el usuario elige y después se escribe el código real en su propio ticket. El proceso completo está en `docs/design/prototype-process.md`.
 
 - Pantallas React desechables con componentes shadcn, en una rama que no llega a `main`.
 - Usan un `window.api` falso en memoria que valida con los contratos Zod reales y copia las reglas de los servicios.
@@ -229,7 +241,7 @@ El paso 1 está hecho: gana la variante A. Cada paso se prototipa en la rama com
 | Paso | Escenario                                                                     | Variantes | Resultado       |
 | ---- | ----------------------------------------------------------------------------- | --------- | --------------- |
 | 1    | Estructura de la app, lista y detalle de Projects                             | 3         | A, `proto/26-A` |
-| 2    | Inicio de sesión, cambio obligatorio, sesión terminada, menú de cuenta y tema | 1         | pendiente (#27) |
+| 2    | Inicio de sesión, cambio obligatorio, sesión terminada, menú de cuenta y tema | 1         | A, `proto/27-A` |
 | 3    | Crear y editar Project, cambios de status                                     | 1         | pendiente (#28) |
 | 4    | Clients                                                                       | 1         | pendiente (#29) |
 | 5    | Users                                                                         | 1         | pendiente (#30) |
